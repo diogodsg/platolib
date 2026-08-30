@@ -76,7 +76,7 @@ export function AnnotationSidebar({
                     style={{ background: COLOR_HEX[a.color] ?? "#f6d365" }}
                   />
                   {a.stephanus}
-                  <span className="opacity-60">{a.lang === "grc" ? "grego" : a.lang === "por" ? "português" : "inglês"}</span>
+                  <span className="opacity-60">{a.edition}</span>
                 </span>
                 <span
                   lang={a.lang === "grc" ? "grc" : a.lang === "por" ? "pt-BR" : "en"}

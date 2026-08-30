@@ -54,7 +54,7 @@ export default function SearchPage() {
 
   const goToHit = async (hit: SearchHit) => {
     const from = Math.max(0, hit.sectionSeq - 3);
-    navigate(`/ler/${hit.workSlug}?ed=${hit.lang}&de=${from}`);
+    navigate(`/ler/${hit.workSlug}?ed=${hit.edition}&de=${from}`);
   };
 
   return (
@@ -164,9 +164,7 @@ export default function SearchPage() {
                       {hit.workTitle}
                     </span>
                     <span className="tabular-nums">{hit.stephanus}</span>
-                    <span className="opacity-70">
-                      {hit.lang === "grc" ? "grego" : hit.lang === "por" ? "português" : "inglês"}
-                    </span>
+                    <span className="opacity-70">{hit.edition}</span>
                   </span>
                   <span
                     lang={hit.lang === "grc" ? "grc" : hit.lang === "por" ? "pt-BR" : "en"}

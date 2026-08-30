@@ -11,7 +11,8 @@
     "dev": "bun run server & bun run web",
     "build": "cd web && bun run build",
     "start": "NODE_ENV=production bun run src/server/index.ts",
-    "ingest:pt": "bun run src/ingest/pt/build.ts"
+    "ingest:pt": "bun run src/ingest/pt/build.ts",
+    "ingest:ia": "bun run src/ingest/ia/build.ts"
   },
   "dependencies": {
     "hono": "^4.13.5",

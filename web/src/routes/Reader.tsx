@@ -4,41 +4,40 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api, type AnnotationWithSeq } from "../lib/api.ts";
 import { readSelection, offsetAtPoint } from "../lib/offsets.ts";
 import { paint, clear, supportsHighlights, type PaintSpan } from "../lib/highlights.ts";
-import { SectionView, columnKey } from "../components/SectionView.tsx";
+import { SectionView, columnKey, htmlLang, langFont } from "../components/SectionView.tsx";
+import { EditionHeader, attribution } from "../components/EditionHeader.tsx";
 import { SelectionToolbar, type PendingSelection } from "../components/SelectionToolbar.tsx";
 import { AnnotationSidebar } from "../components/AnnotationSidebar.tsx";
 import { ThemeToggle, SearchIcon } from "../components/TopBar.tsx";
-import type { Lang } from "@shared/types.ts";
+import type { EditionInfo } from "@shared/types.ts";
 
 const PAGE = 50;
 
-/** Ordem canônica das colunas: original à esquerda, traduções à direita. */
-const LANG_ORDER: Lang[] = ["grc", "eng", "por"];
-
-const LANG_LABEL: Record<Lang, string> = {
-  grc: "Ἑλλ",
-  eng: "Eng",
-  por: "Port",
+/** Rótulo curto de cada edição no seletor de colunas. */
+const EDITION_CHIP: Record<string, string> = {
+  burnet: "Ἑλλ",
+  loeb: "Eng",
+  nunes: "Nunes",
+  ia: "IA",
 };
 
-const LANG_NAME: Record<Lang, string> = {
-  grc: "grego",
-  eng: "inglês",
-  por: "português",
-};
+const chip = (e: EditionInfo) =>
+  EDITION_CHIP[e.slug] ?? attribution(e).split(" ").at(-1) ?? e.slug;
 
-function parseLangs(raw: string | null, available: Lang[]): Lang[] {
-  const wanted = (raw ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s): s is Lang => LANG_ORDER.includes(s as Lang));
-  const usable = wanted.filter((l) => available.includes(l));
-  if (usable.length) return LANG_ORDER.filter((l) => usable.includes(l));
-  // Padrão: português se houver, senão inglês, senão o que existir.
-  for (const pref of ["por", "eng", "grc"] as Lang[]) {
-    if (available.includes(pref)) return [pref];
-  }
-  return available.slice(0, 1);
+/**
+ * Quais colunas exibir, a partir do parâmetro `ed` da URL.
+ *
+ * Trabalha com SLUGS de edição, não idiomas: com duas traduções em português,
+ * o idioma deixou de identificar uma coluna.
+ */
+function parseEditions(raw: string | null, available: EditionInfo[]): EditionInfo[] {
+  const order = [...available].sort((a, b) => a.seq - b.seq || a.slug.localeCompare(b.slug));
+  const wanted = (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const usable = order.filter((e) => wanted.includes(e.slug));
+  if (usable.length) return usable;
+  // Padrão: a tradução portuguesa humana, senão a primeira que existir.
+  const fallback = order.find((e) => e.slug === "nunes") ?? order[0];
+  return fallback ? [fallback] : [];
 }
 
 export default function Reader() {
@@ -48,19 +47,24 @@ export default function Reader() {
   const qc = useQueryClient();
 
   const workQueryEarly = useQuery({ queryKey: ["work", slug], queryFn: () => api.work(slug) });
-  const available = useMemo(
-    () => (workQueryEarly.data?.work.editions ?? []).map((e) => e.lang),
+  const available = useMemo<EditionInfo[]>(
+    () =>
+      [...(workQueryEarly.data?.work.editions ?? [])].sort(
+        (a, b) => a.seq - b.seq || a.slug.localeCompare(b.slug),
+      ),
     [workQueryEarly.data],
   );
-  const langs = useMemo(
-    () => parseLangs(params.get("ed"), available),
+  const shown = useMemo(
+    () => parseEditions(params.get("ed"), available),
     [params, available],
   );
+  const shownSlugs = useMemo(() => shown.map((e) => e.slug), [shown]);
 
-  const toggleLang = (lang: Lang) => {
-    const next = langs.includes(lang)
-      ? langs.filter((l) => l !== lang)
-      : LANG_ORDER.filter((l) => l === lang || langs.includes(l));
+  const toggleEdition = (slugToToggle: string) => {
+    const on = shownSlugs.includes(slugToToggle);
+    const next = available
+      .filter((e) => (e.slug === slugToToggle ? !on : shownSlugs.includes(e.slug)))
+      .map((e) => e.slug);
     if (next.length === 0) return; // ao menos uma coluna
     setParams((p) => {
       p.set("ed", next.join(","));
@@ -88,8 +92,8 @@ export default function Reader() {
   const startFrom = Number(params.get("de") ?? 0) || 0;
 
   const textQuery = useInfiniteQuery({
-    queryKey: ["text", slug, langs.join(","), startFrom],
-    queryFn: ({ pageParam }) => api.text(slug, langs, pageParam, PAGE),
+    queryKey: ["text", slug, shownSlugs.join(","), startFrom],
+    queryFn: ({ pageParam }) => api.text(slug, shownSlugs, pageParam, PAGE),
     initialPageParam: startFrom,
     getNextPageParam: (last) => (last.hasMore ? last.from + last.sections.length : undefined),
   });
@@ -107,11 +111,11 @@ export default function Reader() {
   const work = workQuery.data?.work;
   const total = textQuery.data?.pages[0]?.total ?? 0;
 
-  const editionByLang = useMemo(() => {
-    const map = new Map<Lang, number>();
-    for (const e of work?.editions ?? []) map.set(e.lang, e.id);
+  const editionBySlug = useMemo(() => {
+    const map = new Map<string, EditionInfo>();
+    for (const e of available) map.set(e.slug, e);
     return map;
-  }, [work]);
+  }, [available]);
 
   // -------------------------------------------------------------- anotações
 
@@ -150,13 +154,13 @@ export default function Reader() {
   useEffect(() => {
     const byColumn = new Map<string, PaintSpan[]>();
     for (const a of annotations) {
-      const key = columnKey(a.sectionId, a.lang);
+      const key = columnKey(a.sectionId, a.edition);
       const list = byColumn.get(key) ?? [];
       list.push({ id: a.id, start: a.anchorStart, end: a.anchorEnd, color: a.color });
       byColumn.set(key, list);
     }
     paint(roots.current, byColumn, activeId);
-  }, [annotations, sections, activeId, langs]);
+  }, [annotations, sections, activeId, shownSlugs]);
 
   useEffect(() => clear, []);
 
@@ -166,13 +170,13 @@ export default function Reader() {
     for (const [key, root] of roots.current) {
       const span = readSelection(root);
       if (!span) continue;
-      const [sectionId, lang] = key.split(":") as [string, Lang];
-      const editionId = editionByLang.get(lang);
-      if (editionId === undefined) return;
+      const [sectionId, editionSlug] = key.split(":") as [string, string];
+      const ed = editionBySlug.get(editionSlug);
+      if (!ed) return;
       setPending({
         sectionId: Number(sectionId),
-        editionId,
-        lang,
+        editionId: ed.id,
+        lang: ed.lang,
         start: span.start,
         end: span.end,
         quote: span.quote,
@@ -182,7 +186,7 @@ export default function Reader() {
       return;
     }
     setPending(null);
-  }, [editionByLang]);
+  }, [editionBySlug]);
 
   useEffect(() => {
     const onUp = () => setTimeout(handleSelection, 0);
@@ -202,11 +206,11 @@ export default function Reader() {
         if (!root.contains(e.target as Node)) continue;
         const at = offsetAtPoint(root, e.clientX, e.clientY);
         if (at === null) return;
-        const [sectionId, lang] = key.split(":") as [string, Lang];
+        const [sectionId, editionSlug] = key.split(":") as [string, string];
         const hit = annotations.find(
           (a) =>
             a.sectionId === Number(sectionId) &&
-            a.lang === lang &&
+            a.edition === editionSlug &&
             at >= a.anchorStart &&
             at < a.anchorEnd,
         );
@@ -325,7 +329,7 @@ export default function Reader() {
         .saveReadingState(slug, {
           pct,
           lastSectionId: current.id,
-          editionId: editionByLang.get(langs[0]!),
+          editionId: shown[0]?.id,
         })
         .then(() => qc.invalidateQueries({ queryKey: ["library"] }))
         .catch(() => {});
@@ -343,12 +347,12 @@ export default function Reader() {
       }
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-      if (e.key === "p") toggleLang("grc");
+      if (e.key === "p") toggleEdition("burnet");
       if (e.key === "b") setSidebarOpen((s) => !s);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [langs, setParams]);
+  }, [shownSlugs, available, setParams]);
 
   // -------------------------------------------------------------------- view
 
@@ -412,19 +416,19 @@ export default function Reader() {
           </form>
 
           <div className="flex rounded-lg border border-[var(--rule)] p-0.5 text-[11px]">
-            {LANG_ORDER.filter((l) => available.includes(l)).map((l) => (
+            {available.map((e) => (
               <button
-                key={l}
+                key={e.slug}
                 type="button"
-                onClick={() => toggleLang(l)}
+                onClick={() => toggleEdition(e.slug)}
                 className={`rounded-md px-2 py-1 transition ${
-                  langs.includes(l)
+                  shownSlugs.includes(e.slug)
                     ? "bg-[var(--rule)] text-[var(--ink)]"
                     : "text-[var(--ink-faint)] hover:text-[var(--ink-soft)]"
                 }`}
-                title={`Mostrar ou ocultar a coluna em ${LANG_NAME[l]}`}
+                title={`${attribution(e)}${e.generated ? " (gerada por IA)" : ""}`}
               >
-                {LANG_LABEL[l]}
+                {chip(e)}
               </button>
             ))}
           </div>
@@ -470,7 +474,15 @@ export default function Reader() {
           className="thin-scroll min-w-0 flex-1 overflow-y-auto"
         >
           <div
-            className={`mx-auto px-6 py-10 xl:pl-20 ${langs.length === 3 ? "max-w-[1800px]" : langs.length === 2 ? "max-w-[1400px]" : "max-w-[680px]"}`}
+            className={`mx-auto px-6 py-10 xl:pl-20 ${
+              shown.length >= 4
+                ? "max-w-[2200px]"
+                : shown.length === 3
+                  ? "max-w-[1800px]"
+                  : shown.length === 2
+                    ? "max-w-[1400px]"
+                    : "max-w-[680px]"
+            }`}
           >
             {textQuery.isLoading && (
               <p className="text-sm text-[var(--ink-faint)]">Carregando o texto…</p>
@@ -496,11 +508,13 @@ export default function Reader() {
               </button>
             )}
 
+            {sections.length > 0 && <EditionHeader editions={shown} />}
+
             {sections.map((s) => (
               <SectionView
                 key={s.id}
                 section={s}
-                langs={langs}
+                editions={shown}
                 register={registerRoot}
                 onNoteClick={(text) => flash(text)}
               />
@@ -550,8 +564,8 @@ export default function Reader() {
               {noteFor.workTitle} {noteFor.stephanus}
             </p>
             <blockquote
-              lang={noteFor.lang === "grc" ? "grc" : noteFor.lang === "por" ? "pt-BR" : "en"}
-              className={`mb-3 max-h-24 overflow-y-auto border-l-2 border-[var(--rule)] pl-3 text-[13px] leading-snug text-[var(--ink-soft)] ${noteFor.lang === "grc" ? "font-[family-name:var(--font-greek)]" : "font-[family-name:var(--font-serif)]"}`}
+              lang={htmlLang(noteFor.lang)}
+              className={`mb-3 max-h-24 overflow-y-auto border-l-2 border-[var(--rule)] pl-3 text-[13px] leading-snug text-[var(--ink-soft)] ${langFont(noteFor.lang)}`}
             >
               {noteFor.quote}
             </blockquote>

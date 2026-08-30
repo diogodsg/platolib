@@ -26,13 +26,21 @@ CREATE TABLE IF NOT EXISTS work (
 CREATE TABLE IF NOT EXISTS edition (
   id         INTEGER PRIMARY KEY,
   work_id    INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,
+  -- Identifica a edição, não o idioma: `burnet`, `loeb`, `nunes`, `ia`.
+  -- É o que permite mais de uma tradução na mesma língua.
+  slug       TEXT    NOT NULL,
   lang       TEXT    NOT NULL CHECK (lang IN ('grc','eng','por')),
   label      TEXT    NOT NULL,
   translator TEXT,
   editor     TEXT,
   source     TEXT    NOT NULL,
   license    TEXT    NOT NULL,
-  UNIQUE (work_id, lang)
+  -- 1 quando o texto foi gerado por modelo de linguagem, não por tradutor
+  -- humano. Fica registrado no dado, não só na etiqueta da interface.
+  generated  INTEGER NOT NULL DEFAULT 0,
+  -- Ordem de exibição das colunas: original à esquerda, traduções à direita.
+  seq        INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (work_id, slug)
 );
 
 CREATE TABLE IF NOT EXISTS section (

@@ -303,12 +303,13 @@ function ingestWork(
     ).map((r) => [r.stephanus, r.id]),
   );
 
-  db.query(`DELETE FROM edition WHERE work_id = ? AND lang = 'por'`).run(work.id);
+  db.query(`DELETE FROM edition WHERE work_id = ? AND slug = 'nunes'`).run(work.id);
   const editionId = (
     db
       .query(
-        `INSERT INTO edition (work_id, lang, label, translator, editor, source, license)
-         VALUES (?, 'por', ?, ?, NULL, ?, ?) RETURNING id`,
+        `INSERT INTO edition (work_id, slug, lang, label, translator, editor,
+                              source, license, seq)
+         VALUES (?, 'nunes', 'por', ?, ?, NULL, ?, ?, 2) RETURNING id`,
       )
       .get(
         work.id,
@@ -496,7 +497,7 @@ export async function buildPortuguese(only?: string[]): Promise<void> {
   const missing = db
     .query(
       `SELECT title_pt FROM work
-        WHERE id NOT IN (SELECT work_id FROM edition WHERE lang = 'por')
+        WHERE id NOT IN (SELECT work_id FROM edition WHERE slug = 'nunes')
         ORDER BY seq`,
     )
     .all() as Array<{ title_pt: string }>;

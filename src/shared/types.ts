@@ -11,11 +11,16 @@ export interface Note {
 
 export interface EditionInfo {
   id: number;
+  /** Identifica a edição, não o idioma: `burnet`, `loeb`, `nunes`, `ia`. */
+  slug: string;
   lang: Lang;
   label: string;
   translator: string | null;
   editor: string | null;
   license: string;
+  /** Texto gerado por modelo de linguagem, não por tradutor humano. */
+  generated: boolean;
+  seq: number;
 }
 
 export interface WorkSummary {
@@ -39,6 +44,8 @@ export interface WorkSummary {
 export interface Block {
   id: number;
   editionId: number;
+  /** Slug da edição a que este bloco pertence. */
+  edition: string;
   lang: Lang;
   seq: number;
   speaker: string | null;
@@ -60,8 +67,12 @@ export interface Section {
   letter: string | null;
   part: string | null;
   seq: number;
-  /** Blocos por idioma. Um idioma pode faltar: há lacunas reais na fonte. */
-  texts: Partial<Record<Lang, Block[]>>;
+  /**
+   * Blocos por SLUG DE EDIÇÃO, não por idioma — desde que existe mais de uma
+   * tradução em português, o idioma deixou de identificar uma coluna.
+   * Uma edição pode faltar: há lacunas reais nas fontes.
+   */
+  texts: Record<string, Block[]>;
 }
 
 export interface TextPage {
@@ -76,6 +87,7 @@ export interface Annotation {
   id: number;
   sectionId: number;
   editionId: number;
+  edition: string;
   lang: Lang;
   stephanus: string;
   workSlug: string;
@@ -95,6 +107,7 @@ export interface SearchHit {
   stephanus: string;
   sectionId: number;
   sectionSeq: number;
+  edition: string;
   lang: Lang;
   speaker: string | null;
   snippet: string;

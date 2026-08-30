@@ -55,7 +55,8 @@ export function createApi(db: Database) {
      ORDER BY w.seq`);
 
   const qEditions = db.query(
-    `SELECT id, work_id, lang, label, translator, editor, license FROM edition ORDER BY lang DESC`,
+    `SELECT id, work_id, slug, lang, label, translator, editor, license, generated, seq
+       FROM edition ORDER BY seq, slug`,
   );
 
   function loadWorks(): WorkSummary[] {
@@ -64,8 +65,9 @@ export function createApi(db: Database) {
     for (const e of editions) {
       const list = byWork.get(e.work_id) ?? [];
       list.push({
-        id: e.id, lang: e.lang, label: e.label,
+        id: e.id, slug: e.slug, lang: e.lang, label: e.label,
         translator: e.translator, editor: e.editor, license: e.license,
+        generated: e.generated === 1, seq: e.seq,
       });
       byWork.set(e.work_id, list);
     }
@@ -131,11 +133,13 @@ export function createApi(db: Database) {
     const workId = requireWork(c.req.param("slug"));
     if (workId === null) return c.json({ error: "obra não encontrada" }, 404);
 
-    const langs = (c.req.query("editions") ?? "grc,eng")
+    // Recebe SLUGS de edição, não idiomas: com duas traduções em português, o
+    // idioma deixou de identificar uma coluna.
+    const wanted = (c.req.query("editions") ?? "burnet,loeb")
       .split(",")
       .map((s) => s.trim())
-      .filter((s): s is Lang => s === "grc" || s === "eng" || s === "por");
-    if (langs.length === 0) return c.json({ error: "nenhuma edição válida" }, 400);
+      .filter(Boolean);
+    if (wanted.length === 0) return c.json({ error: "nenhuma edição pedida" }, 400);
 
     const from = Math.max(0, Number(c.req.query("from") ?? 0) || 0);
     const limit = Math.min(400, Math.max(1, Number(c.req.query("limit") ?? 60) || 60));
@@ -147,24 +151,26 @@ export function createApi(db: Database) {
 
     const ids = rows.map((r) => r.id);
     const placeholders = ids.map(() => "?").join(",");
-    const langPlaceholders = langs.map(() => "?").join(",");
+    const editionPlaceholders = wanted.map(() => "?").join(",");
     const blocks = db
       .query(
         `SELECT b.id, b.section_id, b.edition_id, b.seq, b.speaker, b.html, b.plain,
-                b.notes, b.approx, e.lang
+                b.notes, b.approx, e.lang, e.slug AS edition
            FROM block b JOIN edition e ON e.id = b.edition_id
-          WHERE b.section_id IN (${placeholders}) AND e.lang IN (${langPlaceholders})
-          ORDER BY b.seq`,
+          WHERE b.section_id IN (${placeholders}) AND e.slug IN (${editionPlaceholders})
+            AND e.work_id = ?
+          ORDER BY e.seq, b.seq`,
       )
-      .all(...ids, ...langs) as any[];
+      .all(...ids, ...wanted, workId) as any[];
 
-    const bySection = new Map<number, Partial<Record<Lang, Block[]>>>();
+    const bySection = new Map<number, Record<string, Block[]>>();
     for (const b of blocks) {
       const texts = bySection.get(b.section_id) ?? {};
-      const list = texts[b.lang as Lang] ?? [];
+      const list = texts[b.edition as string] ?? [];
       list.push({
         id: b.id,
         editionId: b.edition_id,
+        edition: b.edition,
         lang: b.lang,
         seq: b.seq,
         speaker: b.speaker,
@@ -173,7 +179,7 @@ export function createApi(db: Database) {
         notes: parseNotes(b.notes),
         approx: b.approx === 1,
       });
-      texts[b.lang as Lang] = list;
+      texts[b.edition as string] = list;
       bySection.set(b.section_id, texts);
     }
 
@@ -236,6 +242,11 @@ export function createApi(db: Database) {
       filters.push("e.lang = ?");
       params.push(lang);
     }
+    const editionSlug = c.req.query("edition");
+    if (editionSlug) {
+      filters.push("e.slug = ?");
+      params.push(editionSlug);
+    }
     if (slug) {
       filters.push("w.slug = ?");
       params.push(slug);
@@ -258,7 +269,7 @@ export function createApi(db: Database) {
     const rows = db
       .query(
         `SELECT w.slug, w.title_pt, s.stephanus, s.id AS section_id, s.seq AS section_seq,
-                e.lang, b.speaker, b.plain,
+                e.lang, e.slug AS edition, b.speaker, b.plain,
                 highlight(block_fts, 0, char(2), char(3)) AS marked
            FROM block_fts f
            JOIN block b ON b.id = f.rowid
@@ -278,6 +289,7 @@ export function createApi(db: Database) {
         stephanus: r.stephanus,
         sectionId: r.section_id,
         sectionSeq: r.section_seq,
+        edition: r.edition,
         lang: r.lang,
         speaker: r.speaker,
         snippet: text,
@@ -293,7 +305,8 @@ export function createApi(db: Database) {
   const ANNOTATION_SELECT = `
     SELECT a.id, a.section_id, a.edition_id, a.anchor_start, a.anchor_end,
            a.quote, a.color, a.note, a.created_at, a.updated_at,
-           e.lang, s.stephanus, s.seq AS section_seq, w.slug AS work_slug, w.title_pt
+           e.lang, e.slug AS edition, s.stephanus, s.seq AS section_seq,
+           w.slug AS work_slug, w.title_pt
       FROM annotation a
       JOIN section s ON s.id = a.section_id
       JOIN edition e ON e.id = a.edition_id
@@ -304,6 +317,7 @@ export function createApi(db: Database) {
       id: r.id,
       sectionId: r.section_id,
       editionId: r.edition_id,
+      edition: r.edition,
       lang: r.lang,
       stephanus: r.stephanus,
       sectionSeq: r.section_seq,

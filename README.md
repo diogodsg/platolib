@@ -14,10 +14,16 @@ bun run server      # API em :5178
 bun run web         # leitor em :5177
 ```
 
-Para acrescentar o português (opcional, demorado — baixa e OCRa ~3.500 páginas):
+Para acrescentar o português do Nunes (opcional, demorado — baixa e OCRa ~3.500 páginas):
 
 ```bash
 BIB_OCR_TOOLS=/caminho/para/tesseract bun run ingest:pt
+```
+
+E as traduções geradas por IA (rápido, o texto já está no repositório):
+
+```bash
+bun run ingest:ia
 ```
 
 Requer tesseract 5 com os modelos `por` de `tessdata_best`. `BIB_OCR_TOOLS` aponta para um
@@ -34,9 +40,11 @@ bun run build && bun run start   # tudo em :5178
 
 ## O que ele faz
 
-![Teeteto 142a nas três edições](docs/tres-colunas.png)
+![Eutífron 2a nas quatro edições](docs/quatro-colunas.png)
 
-**Leitura paralela.** Grego, inglês e português lado a lado, travados pela seção Stephanus.
+**Leitura paralela.** Até quatro colunas lado a lado, travadas pela seção Stephanus, com o
+nome de cada tradução no topo. Mais de uma tradução por idioma é suportada: o Eutífron tem
+a de Carlos Alberto Nunes e uma gerada por IA, e a coluna gerada leva o selo `IA`.
 Entre grego e inglês não há heurística nenhuma: o Perseus marca
 `<milestone unit="section" resp="Stephanus" n="514a"/>` nas duas edições, então o paralelo é
 uma junção por chave — a *República* dá 1355 seções em grego e 1355 em inglês. O português é
@@ -89,6 +97,19 @@ português não confia no OCR que o alimenta.
   (demais), via Perseus
 
 Ambas sob CC BY-SA 3.0, Trustees of Tufts University.
+
+## Tradução gerada por IA
+
+O Eutífron tem uma quarta coluna: uma tradução do grego de Burnet feita por modelo de
+linguagem, com a Loeb de Fowler como apoio. Está em `src/ingest/ia/eutifron.ts`, seção por
+seção, com as escolhas de vocabulário documentadas no topo do arquivo.
+
+Ela é marcada como gerada **no dado**, não só na interface: a coluna `edition.generated`
+vale 1, de modo que quem consultar o banco direto veja o que está lendo. Na tela, a coluna
+leva o selo `IA` ao lado do idioma.
+
+Não é tradução de helenista, e não pretende substituir uma. Serve para comparar: ler o
+grego, a Loeb, o Nunes e uma quarta leitura ao mesmo tempo, na mesma seção Stephanus.
 
 ## Português — como foi reconstruído
 

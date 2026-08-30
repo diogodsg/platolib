@@ -115,8 +115,8 @@ export async function build(): Promise<void> {
                       authenticity, seq, section_count, stephanus_first, stephanus_last)
     VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id`);
   const insEdition = db.prepare(`
-    INSERT INTO edition (work_id, lang, label, translator, editor, source, license)
-    VALUES (?,?,?,?,?,?,?) RETURNING id`);
+    INSERT INTO edition (work_id, slug, lang, label, translator, editor, source, license, seq)
+    VALUES (?,?,?,?,?,?,?,?,?) RETURNING id`);
   const insSection = db.prepare(`
     INSERT INTO section (work_id, stephanus, page, letter, part, seq)
     VALUES (?,?,?,?,?,?) RETURNING id`);
@@ -177,9 +177,13 @@ export async function build(): Promise<void> {
     })();
 
     for (const ed of editions) {
+      // O slug identifica a edição, não o idioma: é o que permite mais de uma
+      // tradução na mesma língua.
+      const slug = ed.lang === "grc" ? "burnet" : "loeb";
       const editionId = (insEdition.get(
-        workId.id, ed.lang, EDITION_LABEL[ed.lang](ed.parsed),
+        workId.id, slug, ed.lang, EDITION_LABEL[ed.lang](ed.parsed),
         ed.parsed.translator, ed.parsed.editor, ed.source, LICENSE,
+        ed.lang === "grc" ? 0 : 1,
       ) as { id: number }).id;
 
       db.transaction(() => {

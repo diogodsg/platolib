@@ -1,26 +1,41 @@
 import { memo } from "react";
-import type { Lang, Section } from "@shared/types.ts";
+import type { EditionInfo, Lang, Section } from "@shared/types.ts";
 
-/** Chave de registro de uma coluna: uma seção pode ter uma por idioma. */
-export const columnKey = (sectionId: number, lang: Lang) => `${sectionId}:${lang}`;
+/**
+ * Chave de registro de uma coluna.
+ *
+ * É `seção:edição`, e não `seção:idioma`, porque desde que há mais de uma
+ * tradução em português o idioma deixou de identificar uma coluna.
+ */
+export const columnKey = (sectionId: number, edition: string) =>
+  `${sectionId}:${edition}`;
+
+export const htmlLang = (lang: Lang) =>
+  lang === "grc" ? "grc" : lang === "por" ? "pt-BR" : "en";
+
+export const langFont = (lang: Lang) =>
+  lang === "grc"
+    ? "font-[family-name:var(--font-greek)]"
+    : "font-[family-name:var(--font-serif)]";
 
 interface Props {
   section: Section;
-  langs: Lang[];
+  editions: EditionInfo[];
   /** Registra a raiz de cada coluna para a pintura de destaques. */
   register: (key: string, el: HTMLElement | null) => void;
   onNoteClick: (text: string) => void;
 }
 
 function Column({
-  section, lang, register, onNoteClick,
-}: { section: Section; lang: Lang } & Pick<Props, "register" | "onNoteClick">) {
-  const blocks = section.texts[lang] ?? [];
+  section, edition, register, onNoteClick,
+}: { section: Section; edition: EditionInfo } & Pick<Props, "register" | "onNoteClick">) {
+  const blocks = section.texts[edition.slug] ?? [];
 
   if (blocks.length === 0) {
     return (
       <div className="text-sm italic text-[var(--ink-faint)]">
-        {/* Lacuna real da fonte: o TEI inglês do Perseus não cobre esta seção. */}
+        {/* Lacuna real: o TEI inglês do Perseus não cobre certas seções, e a
+            ancoragem do português não alcança todas. */}
         (esta edição não cobre {section.stephanus})
       </div>
     );
@@ -42,8 +57,8 @@ function Column({
         </span>
       )}
       <div
-        ref={(el) => register(columnKey(section.id, lang), el)}
-        lang={lang === "grc" ? "grc" : lang === "por" ? "pt-BR" : "en"}
+        ref={(el) => register(columnKey(section.id, edition.slug), el)}
+        lang={htmlLang(edition.lang)}
         className="prose-plato"
         onClick={(e) => {
           const target = e.target as HTMLElement;
@@ -77,49 +92,46 @@ function Column({
   );
 }
 
+export const GRID: Record<number, string> = {
+  1: "",
+  2: "grid gap-8 lg:grid-cols-2",
+  3: "grid gap-7 xl:grid-cols-3",
+  4: "grid gap-6 xl:grid-cols-4",
+};
+
 export const SectionView = memo(function SectionView({
-  section, langs, register, onNoteClick,
+  section, editions, register, onNoteClick,
 }: Props) {
-
-
   return (
     <section
       id={`s-${section.id}`}
       data-section-id={section.id}
       className="scroll-mt-24 border-t border-dotted border-[var(--rule)] py-3 first:border-t-0"
     >
-      <div
-        className={
-          langs.length === 3
-            ? "grid gap-7 xl:grid-cols-3"
-            : langs.length === 2
-              ? "grid gap-8 lg:grid-cols-2"
-              : ""
-        }
-      >
-        {langs.map((lang, i) => (
-          <div key={lang} className="relative">
+      <div className={GRID[editions.length] ?? GRID[3]}>
+        {editions.map((edition, i) => (
+          <div key={edition.slug} className="relative">
             {/* Stephanus na margem, como numa edição crítica. Só na primeira
                 coluna: repetir seria ruído, já que a referência é a mesma. */}
             {i === 0 && (
-              <span
-                data-nontext
-                className="absolute -left-14 top-0.5 hidden select-none font-[family-name:var(--font-sans)] text-[11px] tabular-nums text-[var(--ink-faint)] xl:block"
-              >
-                {section.stephanus}
-              </span>
-            )}
-            {i === 0 && (
-              <span
-                data-nontext
-                className="mb-1 block select-none font-[family-name:var(--font-sans)] text-[10px] uppercase tracking-wider text-[var(--ink-faint)] xl:hidden"
-              >
-                {section.stephanus}
-              </span>
+              <>
+                <span
+                  data-nontext
+                  className="absolute -left-14 top-0.5 hidden select-none font-[family-name:var(--font-sans)] text-[11px] tabular-nums text-[var(--ink-faint)] xl:block"
+                >
+                  {section.stephanus}
+                </span>
+                <span
+                  data-nontext
+                  className="mb-1 block select-none font-[family-name:var(--font-sans)] text-[10px] uppercase tracking-wider text-[var(--ink-faint)] xl:hidden"
+                >
+                  {section.stephanus}
+                </span>
+              </>
             )}
             <Column
               section={section}
-              lang={lang}
+              edition={edition}
               register={register}
               onNoteClick={onNoteClick}
             />
