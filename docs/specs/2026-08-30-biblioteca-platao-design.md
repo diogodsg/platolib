@@ -150,10 +150,54 @@ grega precomposta decompõe em uma única letra base mais marcas. Assim os deslo
 índice casam 1:1 com o texto legível, e um trecho encontrado sem acento é recortado do texto
 acentuado pela mesma posição. A ingestão falha alto se essa igualdade de comprimento quebrar.
 
-## Fora do escopo do v1
+## Fase 2 — o português (implementada)
 
-Léxico grego com morfologia, TTS, contas de usuário, importação de EPUB próprio, e o
-pipeline do português — todos com lugar reservado na arquitetura, nenhum implementado.
+A tradução de Carlos Alberto Nunes entrou como terceira edição. O que a tornou possível
+não foi consertar o OCR existente, mas refazê-lo com atenção à **posição** de cada palavra.
+
+### Por que refazer o OCR
+
+O OCR do Archive.org foi feito sobre scans bitonais de 200 dpi e saiu corrompido, mas o
+dano decisivo é outro: ele achata a página numa coluna única de texto, destruindo a
+marginália. E é na margem esquerda que a edição da UFPA imprime a referência Stephanus.
+
+O tesseract 5.5 com modelos `tessdata_best`, em saída hOCR, devolve a caixa de cada
+palavra. Com a coordenada x dá para separar margem de corpo — exatamente a informação
+que o OCR antigo jogou fora.
+
+### O alinhamento não confia no OCR da margem
+
+Ler caracteres isolados na borda de um livro digitalizado é intrinsecamente frágil:
+`451a` sai como `Í151a`. A saída foi inverter o problema. A sequência verdadeira de
+seções já está no banco, vinda do TEI grego — sabemos que a República vai de 327a a 621d,
+seção por seção. Então não se trata de *ler* a margem, e sim de descobrir **onde, no texto
+português, cai cada seção que já sabemos existir**.
+
+Isso é alinhamento de sequências contra uma referência conhecida, resolvido por programação
+dinâmica com folga livre nas pontas. Absorve erro de OCR com margem larga.
+
+### O que a implementação descobriu
+
+Quatro achados mudaram o resultado, todos verificados nos dados e não supostos:
+
+| Achado | Efeito |
+|---|---|
+| Palavras comuns viravam números de página (`q`→9, `u`→0 faziam de "que" a página 90) | Centenas de marcadores falsos; corrigido exigindo que metade dos caracteres já seja dígito |
+| A confiança do OCR separa texto de sujeira sem ambiguidade (mediana 95 contra 0–40) | Filtro de manchas lidas como letra |
+| O volume traz estampas em meio-tom a cada caderno | 26 páginas de puro ruído descartadas por confiança |
+| `E` maiúsculo isolado é a conjunção portuguesa, não a letra Stephanus (350 contra ~190 de cada letra real) | Entrou como evidência fraca em vez de âncora |
+
+### Qualidade, medida
+
+Cerca de **60% das seções recebem âncora lida** da margem; as demais são interpoladas entre
+as vizinhas e gravadas com `block.approx = 1`, que o leitor exibe como "limite estimado".
+O texto em si é fiel — o problema é a precisão da fronteira entre seções, não o conteúdo.
+
+Isso é registrado, não escondido: uma edição cuja ancoragem é aproximada deve dizê-lo.
+
+## Fora do escopo
+
+Léxico grego com morfologia, TTS, contas de usuário e importação de EPUB próprio.
 
 ## Riscos
 

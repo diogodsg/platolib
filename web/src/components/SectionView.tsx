@@ -27,12 +27,23 @@ function Column({
   }
 
   const notes = blocks.flatMap((b) => b.notes.map((n) => ({ ...n, blockId: b.id })));
+  const approx = blocks.some((b) => b.approx);
 
   return (
     <div>
+      {approx && (
+        <span
+          data-nontext
+          title="O limite desta seção foi estimado: o marcador Stephanus impresso na margem não pôde ser lido no scan."
+          className="mb-1 inline-flex cursor-help select-none items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--ink-faint)]"
+        >
+          <span className="inline-block size-1 rounded-full bg-current" />
+          limite estimado
+        </span>
+      )}
       <div
         ref={(el) => register(columnKey(section.id, lang), el)}
-        lang={lang === "grc" ? "grc" : "en"}
+        lang={lang === "grc" ? "grc" : lang === "por" ? "pt-BR" : "en"}
         className="prose-plato"
         onClick={(e) => {
           const target = e.target as HTMLElement;
@@ -69,7 +80,7 @@ function Column({
 export const SectionView = memo(function SectionView({
   section, langs, register, onNoteClick,
 }: Props) {
-  const parallel = langs.length > 1;
+
 
   return (
     <section
@@ -77,7 +88,15 @@ export const SectionView = memo(function SectionView({
       data-section-id={section.id}
       className="scroll-mt-24 border-t border-dotted border-[var(--rule)] py-3 first:border-t-0"
     >
-      <div className={parallel ? "grid gap-8 lg:grid-cols-2" : ""}>
+      <div
+        className={
+          langs.length === 3
+            ? "grid gap-7 xl:grid-cols-3"
+            : langs.length === 2
+              ? "grid gap-8 lg:grid-cols-2"
+              : ""
+        }
+      >
         {langs.map((lang, i) => (
           <div key={lang} className="relative">
             {/* Stephanus na margem, como numa edição crítica. Só na primeira

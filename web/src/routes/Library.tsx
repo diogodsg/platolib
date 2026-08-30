@@ -156,7 +156,7 @@ export default function Library() {
           ΠΛΑΤΩΝ
         </h1>
         <p className="mt-1 text-sm text-[var(--ink-soft)]">
-          O corpus completo em grego e inglês, alinhado pela paginação Stephanus.
+          O corpus completo em grego, inglês e português, alinhado pela paginação Stephanus.
         </p>
       </div>
 

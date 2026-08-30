@@ -76,10 +76,10 @@ export function AnnotationSidebar({
                     style={{ background: COLOR_HEX[a.color] ?? "#f6d365" }}
                   />
                   {a.stephanus}
-                  <span className="opacity-60">{a.lang === "grc" ? "grego" : "inglês"}</span>
+                  <span className="opacity-60">{a.lang === "grc" ? "grego" : a.lang === "por" ? "português" : "inglês"}</span>
                 </span>
                 <span
-                  lang={a.lang === "grc" ? "grc" : "en"}
+                  lang={a.lang === "grc" ? "grc" : a.lang === "por" ? "pt-BR" : "en"}
                   className={`line-clamp-4 text-[13px] leading-snug text-[var(--ink)] ${a.lang === "grc" ? "font-[family-name:var(--font-greek)]" : "font-[family-name:var(--font-serif)]"}`}
                 >
                   {a.quote}

@@ -62,7 +62,12 @@ CREATE TABLE IF NOT EXISTS block (
   search     TEXT NOT NULL,
   -- Notas do tradutor, JSON [{idx, text}]. Ficam fora de `plain` de propósito:
   -- a erudição da Loeb não deve aparecer na busca como se fosse texto de Platão.
-  notes      TEXT
+  notes      TEXT,
+  -- 1 quando o limite da seção foi estimado em vez de lido.
+  -- Só ocorre na edição portuguesa, cuja ancoragem vem de OCR da marginália:
+  -- onde o marcador impresso não foi legível, a posição é interpolada entre os
+  -- vizinhos. O leitor sinaliza isso em vez de fingir precisão que não tem.
+  approx     INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_block_section ON block(section_id, edition_id, seq);

@@ -8,3 +8,4 @@ web/node_modules/
 .DS_Store
 *.log
 web/public/covers/
+data/pt/

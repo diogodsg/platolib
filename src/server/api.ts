@@ -151,7 +151,7 @@ export function createApi(db: Database) {
     const blocks = db
       .query(
         `SELECT b.id, b.section_id, b.edition_id, b.seq, b.speaker, b.html, b.plain,
-                b.notes, e.lang
+                b.notes, b.approx, e.lang
            FROM block b JOIN edition e ON e.id = b.edition_id
           WHERE b.section_id IN (${placeholders}) AND e.lang IN (${langPlaceholders})
           ORDER BY b.seq`,
@@ -171,6 +171,7 @@ export function createApi(db: Database) {
         html: b.html,
         plain: b.plain,
         notes: parseNotes(b.notes),
+        approx: b.approx === 1,
       });
       texts[b.lang as Lang] = list;
       bySection.set(b.section_id, texts);

@@ -45,6 +45,12 @@ export interface Block {
   html: string;
   plain: string;
   notes: Note[];
+  /**
+   * O limite desta seção foi estimado, não lido. Só ocorre no português, cuja
+   * ancoragem vem de OCR da marginália: onde o marcador impresso não era
+   * legível, a posição foi interpolada entre os vizinhos.
+   */
+  approx: boolean;
 }
 
 export interface Section {

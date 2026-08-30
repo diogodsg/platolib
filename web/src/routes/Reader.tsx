@@ -12,12 +12,34 @@ import type { Lang } from "@shared/types.ts";
 
 const PAGE = 50;
 
-type Mode = "grc" | "eng" | "parallel";
-const MODE_LANGS: Record<Mode, Lang[]> = {
-  grc: ["grc"],
-  eng: ["eng"],
-  parallel: ["grc", "eng"],
+/** Ordem canônica das colunas: original à esquerda, traduções à direita. */
+const LANG_ORDER: Lang[] = ["grc", "eng", "por"];
+
+const LANG_LABEL: Record<Lang, string> = {
+  grc: "Ἑλλ",
+  eng: "Eng",
+  por: "Port",
 };
+
+const LANG_NAME: Record<Lang, string> = {
+  grc: "grego",
+  eng: "inglês",
+  por: "português",
+};
+
+function parseLangs(raw: string | null, available: Lang[]): Lang[] {
+  const wanted = (raw ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s): s is Lang => LANG_ORDER.includes(s as Lang));
+  const usable = wanted.filter((l) => available.includes(l));
+  if (usable.length) return LANG_ORDER.filter((l) => usable.includes(l));
+  // Padrão: português se houver, senão inglês, senão o que existir.
+  for (const pref of ["por", "eng", "grc"] as Lang[]) {
+    if (available.includes(pref)) return [pref];
+  }
+  return available.slice(0, 1);
+}
 
 export default function Reader() {
   const { slug = "" } = useParams();
@@ -25,8 +47,27 @@ export default function Reader() {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
-  const mode = (params.get("modo") as Mode) ?? "eng";
-  const langs = MODE_LANGS[mode] ?? MODE_LANGS.eng;
+  const workQueryEarly = useQuery({ queryKey: ["work", slug], queryFn: () => api.work(slug) });
+  const available = useMemo(
+    () => (workQueryEarly.data?.work.editions ?? []).map((e) => e.lang),
+    [workQueryEarly.data],
+  );
+  const langs = useMemo(
+    () => parseLangs(params.get("ed"), available),
+    [params, available],
+  );
+
+  const toggleLang = (lang: Lang) => {
+    const next = langs.includes(lang)
+      ? langs.filter((l) => l !== lang)
+      : LANG_ORDER.filter((l) => l === lang || langs.includes(l));
+    if (next.length === 0) return; // ao menos uma coluna
+    setParams((p) => {
+      p.set("ed", next.join(","));
+      p.delete("de");
+      return p;
+    });
+  };
 
   const [pending, setPending] = useState<PendingSelection | null>(null);
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -42,7 +83,7 @@ export default function Reader() {
 
   // ------------------------------------------------------------------- dados
 
-  const workQuery = useQuery({ queryKey: ["work", slug], queryFn: () => api.work(slug) });
+  const workQuery = workQueryEarly;
 
   const startFrom = Number(params.get("de") ?? 0) || 0;
 
@@ -115,7 +156,7 @@ export default function Reader() {
       byColumn.set(key, list);
     }
     paint(roots.current, byColumn, activeId);
-  }, [annotations, sections, activeId, mode]);
+  }, [annotations, sections, activeId, langs]);
 
   useEffect(() => clear, []);
 
@@ -302,15 +343,12 @@ export default function Reader() {
       }
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-      if (e.key === "p") setParams((p) => {
-        p.set("modo", mode === "parallel" ? "eng" : "parallel");
-        return p;
-      });
+      if (e.key === "p") toggleLang("grc");
       if (e.key === "b") setSidebarOpen((s) => !s);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, setParams]);
+  }, [langs, setParams]);
 
   // -------------------------------------------------------------------- view
 
@@ -374,23 +412,19 @@ export default function Reader() {
           </form>
 
           <div className="flex rounded-lg border border-[var(--rule)] p-0.5 text-[11px]">
-            {(["grc", "eng", "parallel"] as Mode[]).map((m) => (
+            {LANG_ORDER.filter((l) => available.includes(l)).map((l) => (
               <button
-                key={m}
+                key={l}
                 type="button"
-                onClick={() => setParams((p) => {
-                  p.set("modo", m);
-                  p.delete("de");
-                  return p;
-                })}
+                onClick={() => toggleLang(l)}
                 className={`rounded-md px-2 py-1 transition ${
-                  mode === m
+                  langs.includes(l)
                     ? "bg-[var(--rule)] text-[var(--ink)]"
                     : "text-[var(--ink-faint)] hover:text-[var(--ink-soft)]"
                 }`}
-                title={m === "parallel" ? "Grego e inglês lado a lado (P)" : undefined}
+                title={`Mostrar ou ocultar a coluna em ${LANG_NAME[l]}`}
               >
-                {m === "grc" ? "Ἑλλ" : m === "eng" ? "Eng" : "∥"}
+                {LANG_LABEL[l]}
               </button>
             ))}
           </div>
@@ -436,7 +470,7 @@ export default function Reader() {
           className="thin-scroll min-w-0 flex-1 overflow-y-auto"
         >
           <div
-            className={`mx-auto px-6 py-10 xl:pl-20 ${mode === "parallel" ? "max-w-[1400px]" : "max-w-[680px]"}`}
+            className={`mx-auto px-6 py-10 xl:pl-20 ${langs.length === 3 ? "max-w-[1800px]" : langs.length === 2 ? "max-w-[1400px]" : "max-w-[680px]"}`}
           >
             {textQuery.isLoading && (
               <p className="text-sm text-[var(--ink-faint)]">Carregando o texto…</p>
@@ -516,7 +550,7 @@ export default function Reader() {
               {noteFor.workTitle} {noteFor.stephanus}
             </p>
             <blockquote
-              lang={noteFor.lang === "grc" ? "grc" : "en"}
+              lang={noteFor.lang === "grc" ? "grc" : noteFor.lang === "por" ? "pt-BR" : "en"}
               className={`mb-3 max-h-24 overflow-y-auto border-l-2 border-[var(--rule)] pl-3 text-[13px] leading-snug text-[var(--ink-soft)] ${noteFor.lang === "grc" ? "font-[family-name:var(--font-greek)]" : "font-[family-name:var(--font-serif)]"}`}
             >
               {noteFor.quote}

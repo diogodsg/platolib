@@ -1,7 +1,7 @@
 # Biblioteca de Platão
 
-O corpus completo de Platão — 36 obras — em grego e inglês, alinhados pela paginação
-Stephanus, com destaques, notas e busca em todo o acervo. Roda localmente.
+O corpus completo de Platão — 36 obras — em grego, inglês e português, alinhados pela
+paginação Stephanus, com destaques, notas e busca em todo o acervo. Roda localmente.
 
 ![36 diálogos agrupados pelas tetralogias de Trasilo](docs/biblioteca.png)
 
@@ -13,6 +13,16 @@ bun run ingest      # baixa o TEI do Perseus e monta o banco (~2 min na 1ª vez)
 bun run server      # API em :5178
 bun run web         # leitor em :5177
 ```
+
+Para acrescentar o português (opcional, demorado — baixa e OCRa ~3.500 páginas):
+
+```bash
+BIB_OCR_TOOLS=/caminho/para/tesseract bun run ingest:pt
+```
+
+Requer tesseract 5 com os modelos `por` de `tessdata_best`. `BIB_OCR_TOOLS` aponta para um
+prefixo contendo `usr/bin/tesseract`, `usr/lib` e `usr/share/tessdata` — útil quando não se
+pode instalar no sistema.
 
 Abra <http://localhost:5177>.
 
@@ -75,16 +85,34 @@ Duas decisões contraintuitivas estão documentadas onde importam:
 
 Ambas sob CC BY-SA 3.0, Trustees of Tufts University.
 
-## Português
+## Português — como foi reconstruído
 
-A tradução de Carlos Alberto Nunes não está incluída, e por um motivo verificado: os PDFs da
-UFPA são digitalizações **sem camada de texto** (187 caracteres em 187 páginas) e o OCR
-disponível no Archive.org está corrompido — `guando` por *quando*, `bomem` por *homem* — com
-os números Stephanus marginais destruídos em coisas como `Slóa` e `Ss2da`.
+A tradução de Carlos Alberto Nunes (ed. UFPA) existe só como digitalização: os PDFs não têm
+camada de texto, e o OCR publicado no Archive.org está corrompido (`guando` por *quando*,
+`bomem` por *homem*). Pior que os erros de letra, porém, é que aquele OCR **achata a página
+numa coluna só** — e é na margem esquerda que a edição imprime a referência Stephanus, sem a
+qual o português não entraria na visão paralela.
 
-Recuperá-la é um projeto de dados por si só, e o caminho não é ler a margem: é alinhar o
-parágrafo português contra o inglês já etiquetado em Stephanus. A arquitetura já tem o lugar
-reservado — basta uma terceira `edition` apontando para as mesmas `section`.
+O `ingest:pt` refaz o OCR com atenção à posição. Em resumo:
+
+1. Renderiza as páginas a 300 dpi e roda tesseract em modo **hOCR**, que devolve a caixa de
+   cada palavra.
+2. Descarta as páginas ilegíveis — os volumes trazem estampas em meio-tom a cada caderno, e
+   o OCR encontra centenas de "palavras" na trama. A confiança separa isso sem ambiguidade:
+   texto fica em torno de 85, estampa entre 15 e 30.
+3. Separa marginália de corpo por geometria: o marcador Stephanus está sempre à esquerda e
+   **destacado por um vão** muito maior que um espaço entre palavras.
+4. Alinha contra a lista verdadeira de seções, que já veio do grego.
+
+O passo 4 é o que faz a coisa funcionar. Ler `451a` na borda de um scan é frágil — sai
+`Í151a`. Mas não precisamos ler: já sabemos que a República tem 1355 seções de 327a a 621d.
+O problema vira "onde, no texto português, cai cada seção que já sabemos existir", que é
+alinhamento de sequências contra referência conhecida e absorve erro de OCR com folga.
+
+**Qualidade:** cerca de 60% das seções recebem âncora lida da margem; as demais têm a posição
+interpolada entre as vizinhas e aparecem no leitor marcadas como *limite estimado*. O texto é
+fiel — o que é aproximado é a fronteira entre seções, não o conteúdo.
 
 Nota legal: Nunes morreu em 1983 e está protegido no Brasil até 2054. Para uso pessoal e
-self-hosted não há problema; publicar seria outra conversa.
+self-hosted não há problema; publicar seria outra conversa. Por isso o `ingest:pt` é um passo
+separado e opcional, e a licença gravada na edição diz o que ela é.

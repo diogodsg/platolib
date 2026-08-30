@@ -54,7 +54,7 @@ export default function SearchPage() {
 
   const goToHit = async (hit: SearchHit) => {
     const from = Math.max(0, hit.sectionSeq - 3);
-    navigate(`/ler/${hit.workSlug}?modo=${hit.lang === "grc" ? "grc" : "eng"}&de=${from}`);
+    navigate(`/ler/${hit.workSlug}?ed=${hit.lang}&de=${from}`);
   };
 
   return (
@@ -94,9 +94,10 @@ export default function SearchPage() {
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
           {[
-            { v: "", l: "Ambas" },
+            { v: "", l: "Todas" },
             { v: "grc", l: "Grego" },
             { v: "eng", l: "Inglês" },
+            { v: "por", l: "Português" },
           ].map((o) => (
             <button
               key={o.v}
@@ -129,10 +130,10 @@ export default function SearchPage() {
 
       {!q.trim() && (
         <p className="text-sm leading-relaxed text-[var(--ink-faint)]">
-          Busca em todos os 36 diálogos, nas duas edições. Os acentos politônicos
-          são opcionais: <em>psyche</em> em grego pode ser digitado{" "}
+          Busca em todos os 36 diálogos, em grego, inglês e português. Os acentos
+          politônicos são opcionais:{" "}
           <span className="font-[family-name:var(--font-greek)]">ψυχη</span> sem
-          acento nenhum.
+          acento nenhum encontra <span className="font-[family-name:var(--font-greek)]">ψυχή</span>.
         </p>
       )}
 
@@ -164,11 +165,11 @@ export default function SearchPage() {
                     </span>
                     <span className="tabular-nums">{hit.stephanus}</span>
                     <span className="opacity-70">
-                      {hit.lang === "grc" ? "grego" : "inglês"}
+                      {hit.lang === "grc" ? "grego" : hit.lang === "por" ? "português" : "inglês"}
                     </span>
                   </span>
                   <span
-                    lang={hit.lang === "grc" ? "grc" : "en"}
+                    lang={hit.lang === "grc" ? "grc" : hit.lang === "por" ? "pt-BR" : "en"}
                     className={`block text-[14px] leading-relaxed text-[var(--ink)] ${
                       hit.lang === "grc"
                         ? "font-[family-name:var(--font-greek)]"
