@@ -17,6 +17,11 @@
  *   δίκη / γραφή      causa / denúncia
  *   τὸ δαιμόνιον      o sinal divino
  *   εἶδος / ἰδέα      forma
+ *
+ * Uma divergência textual que o leitor nota ao comparar as colunas: em 12b,
+ * Burnet imprime `οὐκ ἐθέλει νεικεῖν` (terceira pessoa, "censurar"), enquanto
+ * Fowler traduz "thou wilt not name" — segunda pessoa e outro verbo, seguindo
+ * a variante `ἐθέλεις εἰπεῖν`. Aqui se segue Burnet, que é a fonte declarada.
  */
 
 export const EUTIFRON: Record<string, string> = {
@@ -316,11 +321,11 @@ Eutífron — Sem dúvida.
 
 Sócrates — Logo, não é por ser coisa vista que se vê, mas ao contrário: por ser vista é que é coisa vista; nem é por ser coisa conduzida que se conduz, mas por ser conduzida é que é coisa conduzida; nem é por ser coisa levada que se leva, mas por ser levada é que é coisa levada. Está claro, Eutífron, o que`,
 
-  "10c": `quero dizer? Quero dizer isto: que, se algo vem a ser ou padece algo, não é por ser coisa que vem a ser que vem a ser, mas por vir a ser é que é coisa que vem a ser; nem é por ser coisa que padece que padece, mas por padecer é que é coisa que padece. Ou não concordas assim?
+  "10c": `quero dizer? Quero dizer isto: que, se algo se gera ou padece algo, não é por ser coisa gerada que se gera, mas por gerar-se é que é coisa gerada; nem é por ser coisa paciente que padece, mas por padecer é que é coisa paciente. Ou não concordas assim?
 
 Eutífron — Concordo.
 
-Sócrates — E o amado não é também algo que vem a ser, ou que padece algo por parte de alguém?
+Sócrates — E o amado não é também algo que se gera, ou que padece algo por parte de alguém?
 
 Eutífron — Sem dúvida.
 
@@ -358,7 +363,7 @@ Eutífron — Dizes a verdade.
 
 Sócrates — Mas se fossem a mesma coisa, caro Eutífron, o caro aos deuses e o pio, então: se o pio fosse amado por ser pio,`,
 
-  "11a": `também o caro aos deuses seria amado por ser caro aos deuses; e se o caro aos deuses fosse caro aos deuses por ser amado pelos deuses, também o pio seria pio por ser amado. Ora, vês que se dão de modo contrário, por serem inteiramente diferentes um do outro. Pois um, por ser amado, é tal que se ama; o outro, por ser tal que se ama, é por isso amado. E arrisco dizer, Eutífron, que, perguntado sobre o que vem a ser o pio, não me quiseste revelar a sua essência, mas dizer dele antes um acidente: que o pio padece isto, ser amado por todos`,
+  "11a": `também o caro aos deuses seria amado por ser caro aos deuses; e se o caro aos deuses fosse caro aos deuses por ser amado pelos deuses, também o pio seria pio por ser amado. Ora, vês que se dão de modo contrário, por serem inteiramente diferentes um do outro. Pois o caro aos deuses, por ser amado, é tal que se ama; ao passo que o pio, por ser tal que se ama, é por isso amado. E arrisco dizer, Eutífron, que, perguntado sobre o que vem a ser o pio, não me quiseste revelar a sua essência, mas dizer dele antes um acidente: que o pio padece isto, ser amado por todos`,
 
   "11b": `os deuses. Mas o que ele é, ainda não disseste. Se te apraz, pois, não mo escondas: dize outra vez, desde o princípio, que coisa é o pio, quer seja amado pelos deuses, quer padeça o que for — porque a esse respeito não vamos divergir. Dize de bom grado: que é o pio e que é o ímpio?
 
@@ -388,7 +393,7 @@ Sócrates — E no entanto és mais moço do que eu não menos do que és mais s
 
 "Zeus, que tudo isso fez e tudo plantou,`,
 
-  "12b": `não queres censurar; pois onde há temor, aí há também pudor."
+  "12b": `não se quer censurar; pois onde há temor, aí há também pudor."
 
 Eu, portanto, divirjo desse poeta. Digo-te em quê?
 
