@@ -40,16 +40,25 @@ export function toLines(words: OcrWord[]): Line[] {
   for (const w of sorted) {
     const h = w.y1 - w.y0;
     const last = lines.at(-1);
-    // Mesma linha se os centros verticais estiverem a menos de meia altura.
-    const sameLine =
-      last &&
-      Math.abs((w.y0 + w.y1) / 2 - last.y) < Math.max(10, h * 0.6);
+    const center = (w.y0 + w.y1) / 2;
+    // Compara com o y da PRIMEIRA palavra da linha, deliberadamente.
+    //
+    // Usar a última seria mais tolerante ao scan torto, mas faz a referência
+    // derivar a cada palavra, e duas linhas físicas acabam fundidas numa só —
+    // com as palavras reordenadas por x, o fim de uma linha cola no fim da
+    // outra e "justi-" + "com-" viram "justicom-".
+    //
+    // O preço é que a última palavra de uma linha muito larga às vezes vira
+    // linha própria. Isso é inofensivo: a ordem de leitura se mantém, e o
+    // limite de recuo do detector de parágrafo impede que ela seja lida como
+    // início de parágrafo.
+    const sameLine = last && Math.abs(center - last.y) < Math.max(10, h * 0.6);
     if (sameLine) {
       last.words.push(w);
       last.x0 = Math.min(last.x0, w.x0);
       last.x1 = Math.max(last.x1, w.x1);
     } else {
-      lines.push({ y: (w.y0 + w.y1) / 2, x0: w.x0, x1: w.x1, words: [w], text: "" });
+      lines.push({ y: center, x0: w.x0, x1: w.x1, words: [w], text: "" });
     }
   }
 

@@ -50,20 +50,54 @@ function isRunningHead(line: Line, pageWidth: number): boolean {
   return RUNNING_HEAD_LOOSE.some((re) => re.test(t));
 }
 
-/** Junta palavra partida por hífen no fim da linha. */
-function dehyphenate(words: string[]): string[] {
+/**
+ * Junta as palavras partidas por hífen ao longo de TODO o fluxo.
+ *
+ * Isto não pode ser feito por linha: uma palavra partida por hífen está, por
+ * definição, entre duas linhas. Enquanto a junção rodava dentro de cada linha,
+ * "ne-" e "nhuma" nunca se encontravam e o texto saía com "ne- nhuma",
+ * "pór- tico", "cha- ma-se".
+ *
+ * Como a junção remove palavras do fluxo, os índices de parágrafo e dos
+ * marcadores da margem precisam ser remapeados junto — senão a marginália
+ * passaria a apontar para o lugar errado.
+ */
+function rejoin(
+  words: string[],
+  paragraphs: Set<number>,
+  candidates: Candidate[],
+  pageStarts: Array<{ page: number; index: number }>,
+): Stream {
   const out: string[] = [];
+  const remap = new Array<number>(words.length + 1);
+
   for (let i = 0; i < words.length; i++) {
+    remap[i] = out.length;
     const w = words[i]!;
     const next = words[i + 1];
-    if (next && /[\p{L}]-$/u.test(w) && /^[\p{Ll}]/u.test(next)) {
+    // Só hífen ASCII, e só quando o que segue continua a palavra em minúscula.
+    // O travessão de diálogo ("—") não entra, e "rei-arconte", que já vem
+    // inteiro num token, também não é afetado.
+    if (next && /\p{L}-$/u.test(w) && /^\p{Ll}/u.test(next)) {
       out.push(w.slice(0, -1) + next);
+      remap[i + 1] = out.length - 1;
       i++;
     } else {
       out.push(w);
     }
   }
-  return out;
+  remap[words.length] = out.length;
+
+  return {
+    words: out,
+    // `pageStarts` também precisa do remapeamento. Esquecê-lo deixava o início
+    // dado pela folha de rosto no espaço de índices antigo — sempre grande
+    // demais —, e cada diálogo passava a começar algumas seções adiante: o
+    // Eutífron abria em 3b em vez de 2a.
+    pageStarts: pageStarts.map((p) => ({ page: p.page, index: remap[p.index] ?? 0 })),
+    paragraphs: new Set([...paragraphs].map((i) => remap[i] ?? 0)),
+    candidates: candidates.map((c) => ({ ...c, pos: remap[c.pos] ?? 0 })),
+  };
 }
 
 /** Corrige artefatos frequentes do OCR neste corpo. */
@@ -132,13 +166,21 @@ export function buildStream(layouts: PageLayout[], range?: PageRange): Stream {
 
     for (const line of body) {
       lineStart.push({ y: line.y, index: words.length });
-      if (line.x0 > columnLeft + 20) paragraphs.add(words.length);
+      // Recuo de parágrafo tem tamanho: um a dois quadratins, algo entre vinte e
+      // duzentos e cinquenta pixels a 300 dpi. Sem o limite superior, qualquer
+      // fragmento solto à direita da coluna era lido como início de parágrafo.
+      // Recuo de parágrafo tem tamanho: um a dois quadratins, entre vinte e
+      // duzentos e cinquenta pixels a 300 dpi. Sem o limite superior, qualquer
+      // fragmento solto à direita da coluna virava início de parágrafo — foram
+      // 1470 parágrafos de uma palavra só contra 405 com o limite.
+      const indent = line.x0 - columnLeft;
+      if (indent > 20 && indent < 250) paragraphs.add(words.length);
 
       const raw = line.words
         .filter((w) => !isNoise(w.text, w.conf))
         .map((w) => cleanWord(w.text))
         .filter(Boolean);
-      words.push(...dehyphenate(raw));
+      words.push(...raw);
     }
 
     // Cada token da margem vai para a linha do corpo mais próxima em y.
@@ -170,7 +212,11 @@ export function buildStream(layouts: PageLayout[], range?: PageRange): Stream {
   }
 
   candidates.sort((a, b) => a.pos - b.pos);
-  return { words, pageStarts, paragraphs, candidates };
+
+  // A dehifenização precisa correr sobre o fluxo inteiro, não dentro de cada
+  // linha: uma palavra partida por hífen está, por definição, entre duas linhas.
+  // Enquanto isso rodava por linha, "ne-" e "nhuma" nunca se encontravam.
+  return rejoin(words, paragraphs, candidates, pageStarts);
 }
 
 /**
