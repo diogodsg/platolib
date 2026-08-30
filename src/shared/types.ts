@@ -1,0 +1,110 @@
+/** Tipos compartilhados entre a API e o leitor. */
+
+export type Lang = "grc" | "eng" | "por";
+export type Authenticity = "genuine" | "disputed" | "spurious";
+export type ReadStatus = "unread" | "reading" | "done";
+
+export interface Note {
+  idx: number;
+  text: string;
+}
+
+export interface EditionInfo {
+  id: number;
+  lang: Lang;
+  label: string;
+  translator: string | null;
+  editor: string | null;
+  license: string;
+}
+
+export interface WorkSummary {
+  id: number;
+  slug: string;
+  tlg: string;
+  titleGrc: string;
+  titleEn: string;
+  titlePt: string;
+  tetralogy: number;
+  authenticity: Authenticity;
+  sectionCount: number;
+  stephanusFirst: string | null;
+  stephanusLast: string | null;
+  editions: EditionInfo[];
+  pct: number;
+  status: ReadStatus;
+  annotationCount: number;
+}
+
+export interface Block {
+  id: number;
+  editionId: number;
+  lang: Lang;
+  seq: number;
+  speaker: string | null;
+  html: string;
+  plain: string;
+  notes: Note[];
+}
+
+export interface Section {
+  id: number;
+  stephanus: string;
+  page: number | null;
+  letter: string | null;
+  part: string | null;
+  seq: number;
+  /** Blocos por idioma. Um idioma pode faltar: há lacunas reais na fonte. */
+  texts: Partial<Record<Lang, Block[]>>;
+}
+
+export interface TextPage {
+  work: WorkSummary;
+  sections: Section[];
+  total: number;
+  from: number;
+  hasMore: boolean;
+}
+
+export interface Annotation {
+  id: number;
+  sectionId: number;
+  editionId: number;
+  lang: Lang;
+  stephanus: string;
+  workSlug: string;
+  workTitle: string;
+  anchorStart: number;
+  anchorEnd: number;
+  quote: string;
+  color: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SearchHit {
+  workSlug: string;
+  workTitle: string;
+  stephanus: string;
+  sectionId: number;
+  sectionSeq: number;
+  lang: Lang;
+  speaker: string | null;
+  snippet: string;
+  ranges: Array<[number, number]>;
+}
+
+export interface SearchResult {
+  query: string;
+  total: number;
+  hits: SearchHit[];
+}
+
+export const HIGHLIGHT_COLORS = [
+  { id: "yellow", label: "Amarelo", hex: "#f6d365" },
+  { id: "green", label: "Verde", hex: "#a5d6a7" },
+  { id: "blue", label: "Azul", hex: "#90caf9" },
+  { id: "pink", label: "Rosa", hex: "#f48fb1" },
+  { id: "purple", label: "Roxo", hex: "#ce93d8" },
+] as const;

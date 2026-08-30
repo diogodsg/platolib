@@ -1,0 +1,23 @@
+{
+  "name": "biblioteca-platao",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ingest": "bun run src/ingest/build.ts",
+    "ingest:fetch": "bun run src/ingest/fetch.ts",
+    "server": "bun run --hot src/server/index.ts",
+    "web": "cd web && bun run dev",
+    "dev": "bun run server & bun run web",
+    "build": "cd web && bun run build",
+    "start": "NODE_ENV=production bun run src/server/index.ts"
+  },
+  "dependencies": {
+    "hono": "^4.13.5",
+    "htmlparser2": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
+  }
+}

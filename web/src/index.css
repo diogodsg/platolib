@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+/*
+ * Tokens do tema. Duas paletas: papel quente para leitura diurna, tinta
+ * profunda para noturna. Nada de cinza puro — o texto de Platão é lido por
+ * horas seguidas e o contraste absoluto cansa.
+ */
+@theme {
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    "Times New Roman", serif;
+  --font-greek: "GFS Didot", "New Athena Unicode", Gentium, "Palatino Linotype",
+    Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  --paper: #faf7f0;
+  --paper-raised: #ffffff;
+  --ink: #26221c;
+  --ink-soft: #5c5548;
+  --ink-faint: #8d8474;
+  --rule: #e3dccd;
+  --accent: #7b2d26;
+  --shadow: 0 1px 2px rgb(38 34 28 / 0.06), 0 8px 24px rgb(38 34 28 / 0.07);
+}
+
+:root[data-theme="dark"] {
+  --paper: #16150f;
+  --paper-raised: #1f1d16;
+  --ink: #e8e2d4;
+  --ink-soft: #b0a894;
+  --ink-faint: #7c7565;
+  --rule: #332f24;
+  --accent: #d98b7f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------- tipografia */
+
+.prose-plato {
+  font-family: var(--font-serif);
+  font-size: 1.16rem;
+  line-height: 1.72;
+  color: var(--ink);
+  hyphens: auto;
+}
+
+.prose-plato[lang="grc"] {
+  font-family: var(--font-greek);
+  font-size: 1.2rem;
+  line-height: 1.85;
+}
+
+.prose-plato p {
+  margin: 0 0 0.85em;
+}
+.prose-plato p:last-child {
+  margin-bottom: 0;
+}
+.prose-plato q {
+  quotes: "“" "”" "‘" "’";
+}
+.prose-plato em {
+  font-style: italic;
+}
+.prose-plato blockquote {
+  margin: 0.9em 0 0.9em 1.4em;
+  padding-left: 1em;
+  border-left: 2px solid var(--rule);
+  color: var(--ink-soft);
+}
+.prose-plato .verse {
+  display: block;
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+}
+.prose-plato .gap {
+  color: var(--ink-faint);
+}
+
+/* Chamada de nota do tradutor. `data-nontext` a exclui da contagem de
+   deslocamentos — ver lib/offsets.ts. */
+.noteref {
+  font-family: var(--font-sans);
+  font-size: 0.62em;
+  vertical-align: super;
+  line-height: 0;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0 0.1em;
+  user-select: none;
+}
+.noteref:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------ destaques
+ * Pintados com a CSS Custom Highlight API: nenhuma mutação no DOM, então o
+ * React continua dono da árvore e sobreposições resolvem-se sozinhas.
+ */
+::highlight(hl-yellow)  { background-color: #f6d36599; }
+::highlight(hl-green)   { background-color: #a5d6a799; }
+::highlight(hl-blue)    { background-color: #90caf999; }
+::highlight(hl-pink)    { background-color: #f48fb199; }
+::highlight(hl-purple)  { background-color: #ce93d899; }
+::highlight(hl-active)  { background-color: #f6d365; }
+
+:root[data-theme="dark"] ::highlight(hl-yellow) { background-color: #8a6d1f99; }
+:root[data-theme="dark"] ::highlight(hl-green)  { background-color: #3f6b4399; }
+:root[data-theme="dark"] ::highlight(hl-blue)   { background-color: #33597f99; }
+:root[data-theme="dark"] ::highlight(hl-pink)   { background-color: #7d3b4f99; }
+:root[data-theme="dark"] ::highlight(hl-purple) { background-color: #5b3a6b99; }
+:root[data-theme="dark"] ::highlight(hl-active) { background-color: #8a6d1f; }
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* -------------------------------------------------------------------- scroll */
+
+.thin-scroll::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: var(--rule);
+  border-radius: 999px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
