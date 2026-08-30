@@ -156,3 +156,4 @@ uma lacuna declarada, porque a lacuna o leitor vê e o erro não.
 Nota legal: Nunes morreu em 1983 e está protegido no Brasil até 2054. Para uso pessoal e
 self-hosted não há problema; publicar seria outra conversa. Por isso o `ingest:pt` é um passo
 separado e opcional, e a licença gravada na edição diz o que ela é.
+# platolib
