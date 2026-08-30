@@ -1,7 +1,7 @@
 # Biblioteca de Platão — Design
 
 **Data:** 2026-08-30
-**Status:** aprovado, em implementação
+**Status:** implementado — v1 (grego e inglês) e fase 2 (português)
 
 ## Objetivo
 
@@ -30,17 +30,18 @@ alinhamento entre edições, portanto, não exige heurística nem alinhamento es
 |---|---|---|---|
 | Grego (Burnet) | Perseus `canonical-greekLit`, `tlg0059`, `perseus-grc1/2` | 36/36 | pronto |
 | Inglês (Loeb) | Perseus, `perseus-eng2`, trad. Shorey/Lamb/Fowler | 36/36 | pronto |
-| Português (Nunes) | Scans UFPA / Archive.org | 13 volumes | **fase 2** |
+| Português (Nunes) | Scans UFPA / Archive.org, 9 volumes | 36/36, 96,5% das seções | pronto (fase 2) |
 
-O português foi adiado por um motivo concreto, verificado e não por conveniência: o PDF da
-UFPA é digitalização sem camada de texto (187 caracteres em 187 páginas) e o OCR disponível
-no Archive.org está corrompido (`guando` por *quando*, `bomem` por *homem*) com os números
+O português foi adiado no v1 por um motivo concreto e verificado: o PDF da UFPA é
+digitalização sem camada de texto (187 caracteres em 187 páginas) e o OCR disponível no
+Archive.org está corrompido (`guando` por *quando*, `bomem` por *homem*) com os números
 Stephanus marginais destruídos (`Slóa`, `Ss2da`). Os números que sobrevivem no OCR são as
 páginas do livro impresso, não Stephanus.
 
-A recuperação do português não passa por ler a margem: passa por **alinhar semanticamente o
-parágrafo português contra o inglês já etiquetado em Stephanus**. Isso fica para a fase 2 e
-não bloqueia nada, porque uma terceira edição apenas aponta para as mesmas `section`.
+A fase 2 o recuperou refazendo o OCR com atenção à posição — descrito adiante. A previsão
+feita aqui, de que o caminho seria alinhamento semântico contra o inglês, estava errada: o
+que funcionou foi ler a marginália com coordenadas e alinhar contra a lista de seções que o
+grego já fornecia.
 
 Nota legal: grego e Loeb do Perseus são redistribuíveis. Carlos Alberto Nunes morreu em 1983
 e está protegido no Brasil até 2054 — o que é irrelevante aqui porque a aplicação é
@@ -83,11 +84,11 @@ paralelo e a anotação entre idiomas triviais.
 work(id, tlg_id, slug, title_grc, title_en, title_pt, tetralogy, seq)
 edition(id, work_id, lang, translator, source, license)
 section(id, work_id, stephanus, page, letter, seq)
-block(id, section_id, edition_id, seq, speaker, html, plain)
+block(id, section_id, edition_id, seq, speaker, html, plain, search, notes, approx)
 annotation(id, section_id, edition_id, anchor_start, anchor_end,
            quote, color, note, created_at, updated_at)
 reading_state(work_id, edition_id, last_section_id, pct, status)
-block_fts  -- FTS5 sobre block.plain
+block_fts  -- FTS5 sobre block.search
 ```
 
 Consequências:
@@ -132,7 +133,8 @@ com título em grego e português, coloridas por tetralogia.
 sidebar esquerda com destaques e notas filtráveis, toolbar flutuante na seleção com cores e
 nota.
 
-**Paralelo** — duas colunas travadas por `section_id`; rolar uma rola a outra.
+**Paralelo** — colunas travadas por `section_id`; o leitor aceita qualquer combinação das
+três edições, não modos fixos.
 
 **Busca** — FTS5 sobre todas as obras e edições, resultado citado em Stephanus e clicável
 direto para o ponto.
@@ -189,8 +191,9 @@ Quatro achados mudaram o resultado, todos verificados nos dados e não supostos:
 
 ### Qualidade, medida
 
-As 36 obras têm português, cobrindo **95,9% das seções** (8.202 de 8.552), das quais **80%
-com âncora lida** da margem. As demais são interpoladas entre as vizinhas e gravadas com
+As 36 obras têm português, cobrindo **96,5% das seções** (8.251 de 8.552), das quais **80%
+com âncora lida** da margem. **29 dos 36 diálogos abrem exatamente** na primeira seção; os
+outros sete abrem uma ou duas seções adiante, com o texto certo e o rótulo adiantado. As demais são interpoladas entre as vizinhas e gravadas com
 `block.approx = 1`, que o leitor exibe como "limite estimado".
 
 A qualidade acompanha a da digitalização: volumes em tons de cinza chegam a 90% de âncoras,
@@ -210,9 +213,26 @@ fronteiras saem repartidas entre picos consecutivos na proporção do tamanho de
 que as torna crescentes por construção — uma versão anterior, baseada em extensões, produzia
 trechos invertidos e fazia o Crítias desaparecer.
 
-Ainda assim erra: nas primeiras seções de alguns diálogos o texto pode ser o fim do anterior.
-Observado no Fédon, no Críton e no Timeu; Teeteto, Sofista, Fedro, Protágoras e República
-abrem corretamente.
+Isso resolvia a ordem e a escala, mas não a fronteira: as primeiras seções de vários
+diálogos traziam o fim do anterior. O que resolveu foi um sinal que estava na página o tempo
+todo — **a folha de rosto**.
+
+Cada diálogo abre com uma página quase vazia, de cinco a doze linhas contra as quarenta de
+uma cheia, com título, subtítulo e lista de personagens. Não é o corpo da letra que a
+distingue (medi: o título sai pouco maior que o texto), é a escassez. Onde ela é encontrada,
+a fronteira deixa de ser estimada e passa a ser lida, e 29 dos 36 diálogos passaram a abrir
+na seção correta.
+
+Três detalhes tornaram a detecção confiável, todos descobertos falhando:
+
+| Problema | Correção |
+|---|---|
+| `isReadable` exige 25 palavras para descartar estampas, e uma folha de rosto tem menos | A detecção recebe todas as páginas, não só as legíveis |
+| A capa do volume também é esparsa e lista todos os diálogos | Rejeita-se página que cite mais de uma obra |
+| Os personagens dão nome a outras obras — a folha do Timeu lista "Crítias" | O título é procurado só antes de "Personagens:" |
+
+A edição ainda grafa vários títulos de forma própria — "Fedão", "Laquete", "Líside",
+"Eutifrone", "Teagenes" —, registradas como variantes em `titlepage.ts`.
 
 Duas tentativas de corrigir foram medidas e revertidas, por piorarem o conjunto:
 

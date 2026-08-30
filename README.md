@@ -107,25 +107,26 @@ O `ingest:pt` refaz o OCR com atenção à posição. Em resumo:
    texto fica em torno de 85, estampa entre 15 e 30.
 3. Separa marginália de corpo por geometria: o marcador Stephanus está sempre à esquerda e
    **destacado por um vão** muito maior que um espaço entre palavras.
-4. Alinha contra a lista verdadeira de seções, que já veio do grego.
+4. Acha as folhas de rosto — cada diálogo abre com uma página quase vazia, de cinco a doze
+   linhas contra as quarenta de uma cheia, trazendo título, subtítulo e personagens. É o que
+   dá a fronteira **exata** entre diálogos, em vez de estimada.
+5. Alinha contra a lista verdadeira de seções, que já veio do grego.
 
-O passo 4 é o que faz a coisa funcionar. Ler `451a` na borda de um scan é frágil — sai
+O passo 5 é o que faz a coisa funcionar. Ler `451a` na borda de um scan é frágil — sai
 `Í151a`. Mas não precisamos ler: já sabemos que a República tem 1355 seções de 327a a 621d.
 O problema vira "onde, no texto português, cai cada seção que já sabemos existir", que é
 alinhamento de sequências contra referência conhecida e absorve erro de OCR com folga.
 
-**Qualidade, medida:** as 36 obras têm português, cobrindo **95,9% das seções** (8.202 de
+**Qualidade, medida:** as 36 obras têm português, cobrindo **96,5% das seções** (8.251 de
 8.552). Dessas, **80% têm âncora lida** da margem; as demais têm a posição interpolada entre
 as vizinhas e aparecem no leitor marcadas como *limite estimado*.
 
 A qualidade acompanha a da digitalização: os volumes escaneados em tons de cinza chegam a
 90% de âncoras, e a *República* — bitonal de 200 dpi, o pior do acervo — fica em 60%.
 
-**Limitação conhecida.** Onde um volume traz vários diálogos, a fronteira entre eles é
-estimada, e nas primeiras seções de alguns o texto pode ser o fim do diálogo anterior. Foi
-observado no Fédon, no Críton e no Timeu; o Teeteto, o Sofista, o Fedro, o Protágoras e a
-República abrem corretamente. O miolo de todos é fiel — o defeito é de fronteira, e está
-concentrado na abertura.
+**Aberturas:** 29 dos 36 diálogos começam exatamente na primeira seção da obra. Os outros
+sete começam uma ou duas seções adiante — o texto é o certo, só o rótulo Stephanus está
+adiantado. Nenhum abre com o diálogo anterior, que era o defeito antes das folhas de rosto.
 
 Seções fora do intervalo ancorado não recebem texto nenhum, e o leitor diz "esta edição não
 cobre X". É deliberado: uma referência Stephanus apontando para o texto errado é pior que

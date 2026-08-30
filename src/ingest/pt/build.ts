@@ -25,6 +25,7 @@ import {
   buildStream, findBodyStart, sliceText, snapToSentence, type Stream,
 } from "./text.ts";
 import { align, type Candidate, type Ref } from "./stephanus.ts";
+import { findTitlePages } from "./titlepage.ts";
 import { VOLUMES, volumeUrl, type Volume } from "./volumes.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
@@ -93,11 +94,14 @@ function segment(
   works: Map<string, WorkRow>,
   streamLength: number,
   bodyStart: number,
+  /** Início exato, quando a folha de rosto do diálogo foi encontrada. */
+  titleStarts: Map<string, number>,
 ): Segment[] {
   const pool = expects.map((s) => works.get(s)).filter((w): w is WorkRow => !!w);
   if (pool.length === 0) return [];
   if (pool.length === 1) {
-    return [{ slug: pool[0]!.slug, from: bodyStart, to: streamLength }];
+    const only = pool[0]!.slug;
+    return [{ slug: only, from: titleStarts.get(only) ?? bodyStart, to: streamLength }];
   }
 
   // Cada marcador com número vota nas obras cuja faixa Stephanus o contém.
@@ -174,21 +178,32 @@ function segment(
   // da do Eutidemo (271–307), então toda página sua é ambígua e os dois
   // disputavam o mesmo trecho. O Eutidemo se firma pelas páginas 271–280 e
   // 305–307, que são só dele, e o Hípias fica com o que sobra.
-  const peaks: Array<{ slug: string; pos: number; size: number }> = [];
+  const peaks: Array<{ slug: string; pos: number; size: number; exact: boolean }> = [];
   const claimed: Array<{ from: number; to: number }> = [];
   const resolved = new Set<string>();
 
   const sizeOf = (slug: string) => works.get(slug)!.refs.length;
 
+  // A folha de rosto vale mais que qualquer estimativa: ela diz exatamente onde
+  // o diálogo começa, em vez de inferir pela distribuição dos marcadores.
+  for (const w of pool) {
+    const at = titleStarts.get(w.slug);
+    if (at !== undefined) {
+      peaks.push({ slug: w.slug, pos: at, size: w.refs.length, exact: true });
+      resolved.add(w.slug);
+    }
+  }
+
   for (const [slug, vs] of byWork) {
+    if (resolved.has(slug)) continue;
     const p = peakOf(vs.filter((v) => v.weight === 1), []);
     if (p) {
-      peaks.push({ slug, pos: p.pos, size: sizeOf(slug) });
+      peaks.push({ slug, pos: p.pos, size: sizeOf(slug), exact: false });
       resolved.add(slug);
     }
   }
-  // Marca o entorno de cada pico já resolvido, para a segunda passagem procurar
-  // o restante longe dali.
+  // Marca o entorno de cada obra já situada, para a última passagem procurar o
+  // restante longe dali.
   const totalSize = pool.reduce((n, w) => n + w.refs.length, 0);
   const wordsPerSection = (streamLength - bodyStart) / Math.max(1, totalSize);
   for (const p of peaks) {
@@ -201,30 +216,32 @@ function segment(
     // (37 seções, 225–232) está todo dentro do Sofista (216–268), então cada
     // voto seu vale meio. Exigir força 3 o eliminava.
     const p = peakOf(vs, claimed, Math.max(1.5, Math.min(3, sizeOf(slug) / 20)));
-    if (p) peaks.push({ slug, pos: p.pos, size: sizeOf(slug) });
+    if (p) peaks.push({ slug, pos: p.pos, size: sizeOf(slug), exact: false });
   }
   if (peaks.length === 0) return [];
 
   peaks.sort((a, b) => a.pos - b.pos);
 
-  // Fronteiras entre picos consecutivos, repartidas na proporção do tamanho de
-  // cada obra: entre o Timeu (364 seções) e o Crítias (76), o corte cai bem
-  // mais perto do Crítias. Sempre crescentes por construção, de modo que
-  // nenhum trecho pode sair invertido nem vazio.
-  const cuts: number[] = [bodyStart];
+  // Fronteiras. Onde a folha de rosto foi achada, o corte é ela. Onde não foi,
+  // reparte-se entre posições vizinhas na proporção do tamanho de cada obra:
+  // entre o Timeu (364 seções) e o Crítias (76), o corte cai mais perto do
+  // Crítias. Sempre crescentes por construção, de modo que nenhum trecho pode
+  // sair invertido nem vazio.
+  const cuts: number[] = [peaks[0]!.exact ? peaks[0]!.pos : bodyStart];
   for (let i = 1; i < peaks.length; i++) {
     const a = peaks[i - 1]!;
     const b = peaks[i]!;
-    const share = a.size / Math.max(1, a.size + b.size);
-    const cut = Math.round(a.pos + (b.pos - a.pos) * share);
-    cuts.push(Math.max(cuts[i - 1]! + 1, Math.min(cut, streamLength - 1)));
+    const raw = b.exact
+      ? b.pos
+      : a.pos + (b.pos - a.pos) * (a.size / Math.max(1, a.size + b.size));
+    cuts.push(Math.max(cuts[i - 1]! + 1, Math.min(Math.round(raw), streamLength - 1)));
   }
   // O fim do último não é o fim do volume: seguem-se colofão, índice e ficha
   // catalográfica. Limita-se pelo tamanho esperado da obra, com folga.
   const last = peaks.at(-1)!;
   const lastEnd = Math.min(
     streamLength,
-    Math.round(last.pos + last.size * wordsPerSection * 0.9),
+    Math.round(last.pos + last.size * wordsPerSection * 1.4),
   );
   cuts.push(Math.max(cuts.at(-1)! + 1, lastEnd));
 
@@ -240,11 +257,11 @@ function segment(
   return peaks.map((p, i) => {
     const from = cuts[i]!;
     const to = cuts[i + 1]!;
-    return {
-      slug: p.slug,
-      from,
-      to: Math.min(streamLength, to + Math.round((to - from) * TAIL_SLACK)),
-    };
+    // Sem folga quando o diálogo seguinte tem folha de rosto: a fronteira ali é
+    // conhecida, e invadi-la só traria o começo do próximo para o fim deste.
+    const nextExact = peaks[i + 1]?.exact ?? false;
+    const slack = nextExact ? 0 : Math.round((to - from) * TAIL_SLACK);
+    return { slug: p.slug, from, to: Math.min(streamLength, to + slack) };
   });
 }
 
@@ -415,15 +432,27 @@ export async function buildPortuguese(only?: string[]): Promise<void> {
     // Só os marcadores do corpo do livro. Passar todos deixava a introdução
     // crítica votar, e o agrupamento denso de uma obra acabava no aparato em
     // vez do texto — foi assim que o Filebo se reduziu a cinco seções.
+    const titleStarts = new Map(
+      findTitlePages(
+        pages,
+        stream,
+        v.expects
+          .map((slug) => works.get(slug))
+          .filter((w): w is WorkRow => !!w)
+          .map((w) => ({ slug: w.slug, titlePt: w.titlePt })),
+      ).map((t) => [t.slug, t.startsAt]),
+    );
+
     const segments = segment(
       stream.candidates.filter((c) => c.pos >= bodyStart),
-      v.expects, works, stream.words.length, bodyStart,
+      v.expects, works, stream.words.length, bodyStart, titleStarts,
     );
 
     console.log(
       `   ${readable.length}/${pages.length} páginas legíveis · ` +
       `${stream.words.length} palavras (corpo a partir de ${bodyStart}) · ` +
       `${stream.candidates.length} marcadores · ` +
+      `${titleStarts.size} folha(s) de rosto · ` +
       `${segments.length} diálogo(s) detectado(s)`,
     );
 

@@ -13,6 +13,8 @@ import { parseMarker, type Candidate } from "./stephanus.ts";
 export interface Stream {
   /** Palavras do corpo, em ordem de leitura. */
   words: string[];
+  /** Índice da primeira palavra de cada página, em ordem de documento. */
+  pageStarts: Array<{ page: number; index: number }>;
   /** Índices de palavra que iniciam parágrafo. */
   paragraphs: Set<number>;
   /** Marcadores lidos da margem, posicionados no fluxo. */
@@ -114,10 +116,12 @@ export function buildStream(layouts: PageLayout[], range?: PageRange): Stream {
   const words: string[] = [];
   const paragraphs = new Set<number>();
   const candidates: Candidate[] = [];
+  const pageStarts: Array<{ page: number; index: number }> = [];
 
   for (const page of layouts) {
     const body = page.body.filter((l) => !isRunningHead(l, 2000));
     if (body.length === 0) continue;
+    pageStarts.push({ page: page.page, index: words.length });
 
     // Recuo de parágrafo: comparado à borda esquerda das linhas desta página.
     const lefts = body.map((l) => l.x0).sort((a, b) => a - b);
@@ -166,7 +170,7 @@ export function buildStream(layouts: PageLayout[], range?: PageRange): Stream {
   }
 
   candidates.sort((a, b) => a.pos - b.pos);
-  return { words, paragraphs, candidates };
+  return { words, pageStarts, paragraphs, candidates };
 }
 
 /**
