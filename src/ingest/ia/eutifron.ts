@@ -18,10 +18,14 @@
  *   τὸ δαιμόνιον      o sinal divino
  *   εἶδος / ἰδέα      forma
  *
- * Uma divergência textual que o leitor nota ao comparar as colunas: em 12b,
- * Burnet imprime `οὐκ ἐθέλει νεικεῖν` (terceira pessoa, "censurar"), enquanto
- * Fowler traduz "thou wilt not name" — segunda pessoa e outro verbo, seguindo
- * a variante `ἐθέλεις εἰπεῖν`. Aqui se segue Burnet, que é a fonte declarada.
+ * Onde Burnet e Fowler divergem, segue-se Burnet, que é a fonte declarada.
+ * Dois pontos em que a primeira versão seguira o inglês por descuido:
+ *
+ *   12b  Burnet tem `οὐκ ἐθέλει νεικεῖν` (3ª pessoa, "censurar"); Fowler traz
+ *        "thou wilt not name" (2ª pessoa, outro verbo), pela variante
+ *        `ἐθέλεις εἰπεῖν`.
+ *   11b  Burnet tem `τοῦ ἡμετέρου προγόνου` — "do NOSSO antepassado"; Fowler
+ *        normaliza para "my ancestor".
  */
 
 export const EUTIFRON: Record<string, string> = {
@@ -369,9 +373,9 @@ Sócrates — Mas se fossem a mesma coisa, caro Eutífron, o caro aos deuses e o
 
 Eutífron — Mas, Sócrates, não sei como dizer-te o que penso. Pois de algum modo anda sempre à roda o que propomos, e não quer ficar onde o assentamos.
 
-Sócrates — Do meu antepassado Dédalo, Eutífron, é que parecem ser`,
+Sócrates — Parecem ser, Eutífron, do nosso antepassado`,
 
-  "11c": `as coisas que dizes. Se fosse eu a dizê-las e a assentá-las, talvez zombasses de mim, alegando que também a mim, por parentesco com ele, as obras feitas de palavras fogem e não querem ficar onde as põem. Mas as suposições são tuas. É preciso, então, outra zombaria: elas não querem ficar contigo, como a ti mesmo parece.
+  "11c": `Dédalo as coisas que dizes. Se fosse eu a dizê-las e a assentá-las, talvez zombasses de mim, alegando que também a mim, por parentesco com ele, as obras feitas de palavras fogem e não querem ficar onde as põem. Mas as suposições são tuas. É preciso, então, outra zombaria: elas não querem ficar contigo, como a ti mesmo parece.
 
 Eutífron — A mim me parece, Sócrates, que o que se disse merece mais ou menos a mesma zombaria; pois esse andar à roda, esse não ficar no mesmo lugar, não sou eu quem lho põe.`,
 
