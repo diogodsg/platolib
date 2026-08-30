@@ -34,10 +34,13 @@ bun run build && bun run start   # tudo em :5178
 
 ## O que ele faz
 
-**Leitura paralela.** Grego e inglês lado a lado, travados pela seção Stephanus. Não há
-alinhamento heurístico: o Perseus marca `<milestone unit="section" resp="Stephanus" n="514a"/>`
-nas duas edições, então o paralelo é uma junção por chave. A *República* tem 1355 seções em
-grego e 1355 em inglês.
+![Teeteto 142a nas três edições](docs/tres-colunas.png)
+
+**Leitura paralela.** Grego, inglês e português lado a lado, travados pela seção Stephanus.
+Entre grego e inglês não há heurística nenhuma: o Perseus marca
+`<milestone unit="section" resp="Stephanus" n="514a"/>` nas duas edições, então o paralelo é
+uma junção por chave — a *República* dá 1355 seções em grego e 1355 em inglês. O português é
+o caso difícil, e está descrito no fim.
 
 **Destaques e notas.** Selecione um trecho e escolha uma cor. As anotações são ancoradas na
 seção Stephanus, não em posição de página, então sobrevivem à troca de edição e podem ser
@@ -54,14 +57,15 @@ pé que o Fédon. As cores agrupam as nove tetralogias de Trasilo.
 
 | Tecla | Ação |
 |---|---|
-| `P` | alterna a visão paralela |
+| `P` | mostra ou esconde a coluna em grego |
 | `B` | mostra ou esconde a barra de destaques |
 | `Esc` | fecha o que estiver aberto |
 
 ## Arquitetura
 
 ```
-src/ingest/   baixa o TEI do Perseus, converte, popula o SQLite — roda uma vez
+src/ingest/    baixa o TEI do Perseus, converte, popula o SQLite — roda uma vez
+src/ingest/pt/ OCR posicional dos scans do Nunes e alinhamento Stephanus
 src/db/       esquema e normalização para busca
 src/server/   API Hono sobre o SQLite
 src/shared/   tipos usados pela API e pelo leitor
@@ -73,9 +77,10 @@ O ponto de todo o desenho está em `src/db/schema.sql`: `section` pertence à **
 edição. É o que torna o paralelo, a anotação entre idiomas e a citação canônica consequências
 do modelo em vez de recursos a implementar.
 
-Duas decisões contraintuitivas estão documentadas onde importam:
-`src/ingest/build.ts` explica por que a espinha é a união das edições e não a interseção, e
-`src/db/normalize.ts` explica por que existe uma coluna de busca separada.
+As decisões contraintuitivas estão documentadas onde importam: `src/ingest/build.ts` explica
+por que a espinha é a união das edições e não a interseção, `src/db/normalize.ts` por que
+existe uma coluna de busca separada, e `src/ingest/pt/stephanus.ts` por que o alinhamento do
+português não confia no OCR que o alimenta.
 
 ## Fontes
 
@@ -109,9 +114,22 @@ O passo 4 é o que faz a coisa funcionar. Ler `451a` na borda de um scan é frá
 O problema vira "onde, no texto português, cai cada seção que já sabemos existir", que é
 alinhamento de sequências contra referência conhecida e absorve erro de OCR com folga.
 
-**Qualidade:** cerca de 60% das seções recebem âncora lida da margem; as demais têm a posição
-interpolada entre as vizinhas e aparecem no leitor marcadas como *limite estimado*. O texto é
-fiel — o que é aproximado é a fronteira entre seções, não o conteúdo.
+**Qualidade, medida:** as 36 obras têm português, cobrindo **95,9% das seções** (8.202 de
+8.552). Dessas, **80% têm âncora lida** da margem; as demais têm a posição interpolada entre
+as vizinhas e aparecem no leitor marcadas como *limite estimado*.
+
+A qualidade acompanha a da digitalização: os volumes escaneados em tons de cinza chegam a
+90% de âncoras, e a *República* — bitonal de 200 dpi, o pior do acervo — fica em 60%.
+
+**Limitação conhecida.** Onde um volume traz vários diálogos, a fronteira entre eles é
+estimada, e nas primeiras seções de alguns o texto pode ser o fim do diálogo anterior. Foi
+observado no Fédon, no Críton e no Timeu; o Teeteto, o Sofista, o Fedro, o Protágoras e a
+República abrem corretamente. O miolo de todos é fiel — o defeito é de fronteira, e está
+concentrado na abertura.
+
+Seções fora do intervalo ancorado não recebem texto nenhum, e o leitor diz "esta edição não
+cobre X". É deliberado: uma referência Stephanus apontando para o texto errado é pior que
+uma lacuna declarada, porque a lacuna o leitor vê e o erro não.
 
 Nota legal: Nunes morreu em 1983 e está protegido no Brasil até 2054. Para uso pessoal e
 self-hosted não há problema; publicar seria outra conversa. Por isso o `ingest:pt` é um passo

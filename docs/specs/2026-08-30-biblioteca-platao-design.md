@@ -189,11 +189,40 @@ Quatro achados mudaram o resultado, todos verificados nos dados e não supostos:
 
 ### Qualidade, medida
 
-Cerca de **60% das seções recebem âncora lida** da margem; as demais são interpoladas entre
-as vizinhas e gravadas com `block.approx = 1`, que o leitor exibe como "limite estimado".
-O texto em si é fiel — o problema é a precisão da fronteira entre seções, não o conteúdo.
+As 36 obras têm português, cobrindo **95,9% das seções** (8.202 de 8.552), das quais **80%
+com âncora lida** da margem. As demais são interpoladas entre as vizinhas e gravadas com
+`block.approx = 1`, que o leitor exibe como "limite estimado".
 
-Isso é registrado, não escondido: uma edição cuja ancoragem é aproximada deve dizê-lo.
+A qualidade acompanha a da digitalização: volumes em tons de cinza chegam a 90% de âncoras,
+e a *República*, bitonal de 200 dpi, fica em 60%.
+
+### Onde um volume traz vários diálogos
+
+A fronteira entre diálogos consecutivos é estimada, e é a parte mais frágil do pipeline.
+Cada marcador com número vota nas obras cuja faixa Stephanus o contém; o voto ambíguo vale
+menos mas não é descartado, porque descartá-lo apagaria obras de faixa encaixada — a do
+Hípias Maior (281–304) está inteiramente dentro da do Eutidemo (271–307) e não tem nenhuma
+página exclusivamente sua.
+
+Cada obra é localizada pelo **pico** dos seus votos, não pela extensão: a posição é o que o
+voto estima bem, enquanto a extensão vem do número de seções, que já conhecemos. As
+fronteiras saem repartidas entre picos consecutivos na proporção do tamanho de cada obra, o
+que as torna crescentes por construção — uma versão anterior, baseada em extensões, produzia
+trechos invertidos e fazia o Crítias desaparecer.
+
+Ainda assim erra: nas primeiras seções de alguns diálogos o texto pode ser o fim do anterior.
+Observado no Fédon, no Críton e no Timeu; Teeteto, Sofista, Fedro, Protágoras e República
+abrem corretamente.
+
+Duas tentativas de corrigir foram medidas e revertidas, por piorarem o conjunto:
+
+| Tentativa | Resultado |
+|---|---|
+| Detectar fronteira pela queda da numeração, em vez de votação | Números mal lidos quebram a monotonicidade; 2 de 11 diálogos identificados |
+| Encadear — cada diálogo começa onde o anterior terminou | A folga de cauda invadia o seguinte; o Banquete perdia a primeira metade e a cobertura caía de 95,9% para 93,7% |
+
+Seções fora do intervalo ancorado não recebem texto. É deliberado: uma referência Stephanus
+apontando para o texto errado é pior que uma lacuna declarada.
 
 ## Fora do escopo
 

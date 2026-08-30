@@ -317,13 +317,23 @@ export function align(
       const b = matched.get(after)!;
       estimated = Math.round(a + ((b - a) * (k - before)) / (after - before));
     } else if (before === undefined && bounds) {
-      // Antes da primeira âncora. Com o início do diálogo conhecido, as seções
-      // se repartem por igual entre ele e a primeira âncora — extrapolar pela
-      // densidade média jogaria a abertura para dentro da introdução crítica
-      // que precede o texto no volume.
+      // Antes da primeira âncora.
+      //
+      // O trecho recebido pode começar cedo demais, dentro do diálogo anterior —
+      // a fronteira entre diálogos é estimada e erra para os dois lados. Mas as
+      // âncoras dizem onde o texto realmente está: se a primeira seção ancorada
+      // é a k-ésima e caiu na posição p, o diálogo começa perto de p menos k
+      // vezes a densidade. Fica-se com o mais tardio entre isso e o início do
+      // trecho, porque começar tarde perde texto, e começar cedo mostra o fim do
+      // diálogo anterior como se fosse a abertura deste.
       const first = known[0]!;
-      const span = matched.get(first)! - bounds.start;
-      estimated = Math.round(bounds.start + (span * k) / Math.max(1, first));
+      const last = known.at(-1)!;
+      const density =
+        last > first ? (matched.get(last)! - matched.get(first)!) / (last - first) : 0;
+      const extrapolated = matched.get(first)! - first * density;
+      const start = Math.max(bounds.start, Math.round(extrapolated));
+      const span = Math.max(0, matched.get(first)! - start);
+      estimated = Math.round(start + (span * k) / Math.max(1, first));
     } else if (after === undefined && bounds) {
       const last = known.at(-1)!;
       const span = bounds.end - matched.get(last)!;

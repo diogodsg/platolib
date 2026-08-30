@@ -100,37 +100,152 @@ function segment(
     return [{ slug: pool[0]!.slug, from: bodyStart, to: streamLength }];
   }
 
-  // Cada candidato com número vota na obra cuja faixa Stephanus o contém.
-  const votes: Array<{ pos: number; slug: string }> = [];
+  // Cada marcador com número vota nas obras cuja faixa Stephanus o contém.
+  //
+  // Um voto ambíguo — quando duas faixas se encaixam, como a do Eutidemo
+  // (271–307) que engole a do Hípias Maior (281–304) — vale menos, mas não é
+  // descartado: descartá-lo apagaria a obra interna, que não tem nenhuma página
+  // exclusivamente sua. O peso é dividido entre as candidatas, de modo que quem
+  // tem páginas próprias se firma primeiro e a ambiguidade se resolve pela
+  // massa de votos, não por regra arbitrária.
+  const votes: Array<{ pos: number; slug: string; weight: number }> = [];
   for (const c of cands) {
     if (c.page === null) continue;
     const hits = pool.filter((w) => c.page! >= w.firstPage && c.page! <= w.lastPage);
-    if (hits.length === 1) votes.push({ pos: c.pos, slug: hits[0]!.slug });
+    if (hits.length === 0 || hits.length > 3) continue;
+    for (const w of hits) {
+      votes.push({ pos: c.pos, slug: w.slug, weight: 1 / hits.length });
+    }
   }
   if (votes.length < 5) return [];
 
-  // Suaviza: uma obra só "assume" após alguns votos seguidos, o que impede que
-  // um número mal lido troque de diálogo no meio de uma página.
-  const RUN = 4;
-  const bounds: Array<{ slug: string; pos: number }> = [];
-  for (let i = 0; i + RUN <= votes.length; i++) {
-    const window = votes.slice(i, i + RUN);
-    const slug = window[0]!.slug;
-    if (!window.every((v) => v.slug === slug)) continue;
-    if (bounds.at(-1)?.slug === slug) continue;
-    bounds.push({ slug, pos: window[0]!.pos });
+  const byWork = new Map<string, Array<{ pos: number; weight: number }>>();
+  for (const v of votes) {
+    const list = byWork.get(v.slug) ?? [];
+    list.push({ pos: v.pos, weight: v.weight });
+    byWork.set(v.slug, list);
   }
-  if (bounds.length === 0) return [];
 
-  // Mantém a primeira ocorrência de cada obra (um diálogo é contíguo).
-  const seen = new Set<string>();
-  const ordered = bounds.filter((b) => !seen.has(b.slug) && seen.add(b.slug));
+  const BIN = 1500;
 
-  return ordered.map((b, i) => ({
-    slug: b.slug,
-    from: i === 0 ? bodyStart : b.pos,
-    to: i + 1 < ordered.length ? ordered[i + 1]!.pos : streamLength,
-  }));
+  /**
+   * Centro de massa dos votos de uma obra dentro do volume.
+   *
+   * Antes calculávamos a extensão de cada obra, e as extensões se sobrepunham —
+   * o intervalo do Timeu cobria o do Crítias, e o ponto médio entre elas saía
+   * invertido, com `to` menor que `from`, o que fazia o Crítias sumir. A posição
+   * é a única grandeza que o voto estima bem; a extensão vem do tamanho
+   * conhecido da obra, que não depende de OCR nenhum.
+   */
+  function peakOf(
+    vs: Array<{ pos: number; weight: number }>,
+    taken: Array<{ from: number; to: number }>,
+    minStrength = 3,
+  ): { pos: number; strength: number } | null {
+    const hist = new Map<number, number>();
+    let strength = 0;
+    for (const v of vs) {
+      if (taken.some((t) => v.pos >= t.from && v.pos < t.to)) continue;
+      const b = Math.floor(v.pos / BIN);
+      hist.set(b, (hist.get(b) ?? 0) + v.weight);
+      strength += v.weight;
+    }
+    if (strength < minStrength) return null;
+
+    // Pico suavizado por três faixas: um único voto isolado não desloca a obra.
+    let peak = 0;
+    let best = -1;
+    for (const b of hist.keys()) {
+      const w =
+        (hist.get(b - 1) ?? 0) * 0.5 + (hist.get(b) ?? 0) + (hist.get(b + 1) ?? 0) * 0.5;
+      if (w > best) {
+        best = w;
+        peak = b;
+      }
+    }
+    return { pos: peak * BIN + BIN / 2, strength };
+  }
+
+  // Duas passagens. Primeiro as obras com prova exclusiva — páginas que só a
+  // faixa delas contém. Depois as que não têm nenhuma, buscando apenas fora do
+  // que já foi reivindicado.
+  //
+  // Sem isso o Hípias Maior (281–304) some: sua faixa está inteiramente dentro
+  // da do Eutidemo (271–307), então toda página sua é ambígua e os dois
+  // disputavam o mesmo trecho. O Eutidemo se firma pelas páginas 271–280 e
+  // 305–307, que são só dele, e o Hípias fica com o que sobra.
+  const peaks: Array<{ slug: string; pos: number; size: number }> = [];
+  const claimed: Array<{ from: number; to: number }> = [];
+  const resolved = new Set<string>();
+
+  const sizeOf = (slug: string) => works.get(slug)!.refs.length;
+
+  for (const [slug, vs] of byWork) {
+    const p = peakOf(vs.filter((v) => v.weight === 1), []);
+    if (p) {
+      peaks.push({ slug, pos: p.pos, size: sizeOf(slug) });
+      resolved.add(slug);
+    }
+  }
+  // Marca o entorno de cada pico já resolvido, para a segunda passagem procurar
+  // o restante longe dali.
+  const totalSize = pool.reduce((n, w) => n + w.refs.length, 0);
+  const wordsPerSection = (streamLength - bodyStart) / Math.max(1, totalSize);
+  for (const p of peaks) {
+    const half = (p.size * wordsPerSection) / 2;
+    claimed.push({ from: p.pos - half, to: p.pos + half });
+  }
+  for (const [slug, vs] of byWork) {
+    if (resolved.has(slug)) continue;
+    // Uma obra pequena de faixa encaixada nunca recebe voto inteiro: o Hiparco
+    // (37 seções, 225–232) está todo dentro do Sofista (216–268), então cada
+    // voto seu vale meio. Exigir força 3 o eliminava.
+    const p = peakOf(vs, claimed, Math.max(1.5, Math.min(3, sizeOf(slug) / 20)));
+    if (p) peaks.push({ slug, pos: p.pos, size: sizeOf(slug) });
+  }
+  if (peaks.length === 0) return [];
+
+  peaks.sort((a, b) => a.pos - b.pos);
+
+  // Fronteiras entre picos consecutivos, repartidas na proporção do tamanho de
+  // cada obra: entre o Timeu (364 seções) e o Crítias (76), o corte cai bem
+  // mais perto do Crítias. Sempre crescentes por construção, de modo que
+  // nenhum trecho pode sair invertido nem vazio.
+  const cuts: number[] = [bodyStart];
+  for (let i = 1; i < peaks.length; i++) {
+    const a = peaks[i - 1]!;
+    const b = peaks[i]!;
+    const share = a.size / Math.max(1, a.size + b.size);
+    const cut = Math.round(a.pos + (b.pos - a.pos) * share);
+    cuts.push(Math.max(cuts[i - 1]! + 1, Math.min(cut, streamLength - 1)));
+  }
+  // O fim do último não é o fim do volume: seguem-se colofão, índice e ficha
+  // catalográfica. Limita-se pelo tamanho esperado da obra, com folga.
+  const last = peaks.at(-1)!;
+  const lastEnd = Math.min(
+    streamLength,
+    Math.round(last.pos + last.size * wordsPerSection * 0.9),
+  );
+  cuts.push(Math.max(cuts.at(-1)! + 1, lastEnd));
+
+  // Folga só no fim, nunca no começo.
+  //
+  // O corte proporcional acerta a ordem e a escala, mas não a fronteira exata, e
+  // um trecho apertado deixa as últimas seções da obra sem texto. Estender as
+  // duas pontas resolvia isso e criava defeito pior: cada diálogo passava a
+  // começar dentro do anterior, e o Fédon 57a exibia o fim do Banquete. Como a
+  // abertura de um diálogo é o que mais se nota, a assimetria é deliberada —
+  // sobra no fim é absorvida pelo alinhamento, falta no começo aparece.
+  const TAIL_SLACK = 0.18;
+  return peaks.map((p, i) => {
+    const from = cuts[i]!;
+    const to = cuts[i + 1]!;
+    return {
+      slug: p.slug,
+      from,
+      to: Math.min(streamLength, to + Math.round((to - from) * TAIL_SLACK)),
+    };
+  });
 }
 
 interface Ingested {
@@ -138,6 +253,8 @@ interface Ingested {
   sections: number;
   anchored: number;
   words: number;
+  /** Última posição do fluxo efetivamente usada, para o diálogo seguinte. */
+  endedAt: number;
 }
 
 function ingestWork(
@@ -146,8 +263,11 @@ function ingestWork(
   stream: Stream,
   seg: Segment,
   source: string,
+  /** Onde o diálogo anterior terminou: este não pode começar antes disso. */
+  minFrom: number,
 ): Ingested | null {
-  const cands = stream.candidates.filter((c) => c.pos >= seg.from && c.pos < seg.to);
+  const from = Math.max(seg.from, minFrom);
+  const cands = stream.candidates.filter((c) => c.pos >= from && c.pos < seg.to);
   if (cands.length < 5) return null;
 
   // O fim do texto não é o fim do volume: seguem-se colofão, índice e ficha
@@ -157,7 +277,7 @@ function ingestWork(
   const perSection = (lastMarker - cands[0]!.pos) / Math.max(1, work.refs.length);
   const end = Math.min(seg.to, Math.round(lastMarker + perSection * 3));
 
-  const anchors = align(work.refs, cands, { start: seg.from, end });
+  const anchors = align(work.refs, cands, { start: from, end });
   if (anchors.length === 0) return null;
 
   const sectionId = new Map<string, number>(
@@ -190,12 +310,31 @@ function ingestWork(
   let written = 0;
   let anchored = 0;
   let words = 0;
+  let lastPos = from;
+
+  // Só emite entre a primeira e a última âncora efetivamente lidas, com folga
+  // curta.
+  //
+  // Fora desse intervalo a posição não é aproximada — é desconhecida. As
+  // fronteiras entre diálogos são estimadas, e quando erram para trás as
+  // primeiras seções recebem o fim do diálogo anterior: o Críton 43a exibia o
+  // fim da Apologia, e o Fédon 57a o fim do Banquete. Uma referência Stephanus
+  // apontando para o texto errado é pior que uma lacuna declarada, porque a
+  // lacuna o leitor vê e o erro ele não.
+  const SLACK = 3;
+  const realIdx = anchors
+    .map((a, i) => (a.interpolated ? -1 : i))
+    .filter((i) => i >= 0);
+  const lowIdx = realIdx.length ? Math.max(0, realIdx[0]! - SLACK) : 0;
+  const highIdx = realIdx.length
+    ? Math.min(anchors.length - 1, realIdx.at(-1)! + SLACK)
+    : anchors.length - 1;
 
   db.transaction(() => {
-    for (let i = 0; i < anchors.length; i++) {
+    for (let i = lowIdx; i <= highIdx; i++) {
       const a = anchors[i]!;
       const next = anchors[i + 1];
-      const rawFrom = Math.max(seg.from, a.pos);
+      const rawFrom = Math.max(from, a.pos);
       const rawTo = Math.min(end, next ? next.pos : end);
 
       // Limite lido fica onde está; limite estimado encosta no fim de frase —
@@ -203,16 +342,16 @@ function ingestWork(
       // seções curtas teriam as duas pontas puxadas para a mesma quebra e
       // ficariam vazias.
       const room = Math.max(2, Math.floor((rawTo - rawFrom) / 3));
-      const from = a.interpolated
+      const start = a.interpolated
         ? snapToSentence(stream, rawFrom, Math.min(25, room))
         : rawFrom;
       const to =
         next && next.interpolated
           ? snapToSentence(stream, rawTo, Math.min(25, room))
           : rawTo;
-      if (to <= from) continue;
+      if (to <= start) continue;
 
-      const text = sliceText(stream, from, to);
+      const text = sliceText(stream, start, to);
       if (!text.trim()) continue;
 
       const id = sectionId.get(a.ref.stephanus);
@@ -226,7 +365,8 @@ function ingestWork(
       insert.run(id, editionId, 0, html, text, normalize(text),
         a.interpolated ? 1 : 0);
       written++;
-      words += to - from;
+      words += to - start;
+      lastPos = Math.max(lastPos, to);
       if (!a.interpolated) anchored++;
     }
   })();
@@ -235,7 +375,7 @@ function ingestWork(
     db.query(`DELETE FROM edition WHERE id = ?`).run(editionId);
     return null;
   }
-  return { slug: work.slug, sections: written, anchored, words };
+  return { slug: work.slug, sections: written, anchored, words, endedAt: lastPos };
 }
 
 async function ensurePdf(v: Volume): Promise<string> {
@@ -272,8 +412,12 @@ export async function buildPortuguese(only?: string[]): Promise<void> {
     const readable = pages.filter(isReadable);
     const stream = buildStream(readable.map(analyze));
     const bodyStart = findBodyStart(stream);
+    // Só os marcadores do corpo do livro. Passar todos deixava a introdução
+    // crítica votar, e o agrupamento denso de uma obra acabava no aparato em
+    // vez do texto — foi assim que o Filebo se reduziu a cinco seções.
     const segments = segment(
-      stream.candidates, v.expects, works, stream.words.length, bodyStart,
+      stream.candidates.filter((c) => c.pos >= bodyStart),
+      v.expects, works, stream.words.length, bodyStart,
     );
 
     console.log(
@@ -283,10 +427,14 @@ export async function buildPortuguese(only?: string[]): Promise<void> {
       `${segments.length} diálogo(s) detectado(s)`,
     );
 
-    for (const seg of segments) {
+    // Tentou-se encadear — obrigar cada diálogo a começar onde o anterior
+    // terminou — para corrigir aberturas que caem no diálogo anterior. Piorou:
+    // o fim de um trecho já traz a folga de cauda, que invade o seguinte, e o
+    // Banquete perdia a primeira metade. A cobertura caía de 95,9% para 93,7%.
+    for (const seg of [...segments].sort((a, b) => a.from - b.from)) {
       const work = works.get(seg.slug);
       if (!work) continue;
-      const res = ingestWork(db, work, stream, seg, `${v.file} (Internet Archive)`);
+      const res = ingestWork(db, work, stream, seg, `${v.file} (Internet Archive)`, 0);
       if (res) {
         results.push(res);
         const pct = ((100 * res.anchored) / res.sections).toFixed(0);
@@ -314,9 +462,20 @@ export async function buildPortuguese(only?: string[]): Promise<void> {
     `\n${results.length} diálogos em português · ${totalSections} seções · ` +
     `${totalSections ? ((100 * totalAnchored) / totalSections).toFixed(1) : 0}% com âncora lida`,
   );
-  if (skipped.length) {
-    console.log(`não ingeridos: ${[...new Set(skipped)].join(", ")}`);
-  }
+  // O relatório sai do banco, não do acumulado por volume: uma obra listada em
+  // dois volumes aparecia como ausente só por não ter sido achada num deles.
+  const missing = db
+    .query(
+      `SELECT title_pt FROM work
+        WHERE id NOT IN (SELECT work_id FROM edition WHERE lang = 'por')
+        ORDER BY seq`,
+    )
+    .all() as Array<{ title_pt: string }>;
+  console.log(
+    missing.length
+      ? `sem português: ${missing.map((m) => m.title_pt).join(", ")}`
+      : "todas as 36 obras têm português",
+  );
   db.close();
 }
 

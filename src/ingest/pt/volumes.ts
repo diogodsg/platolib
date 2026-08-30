@@ -27,7 +27,8 @@ export const VOLUMES: Volume[] = [
   {
     id: "i-ii",
     file: "Platão (trad. C. A. Nunes) — I-II Apologia de Sócrates, Critão, Menão, Hípias Maior e outros.pdf",
-    expects: ["eutifron", "apologia", "criton", "menon", "hipias-maior", "ion", "carmides", "laques", "lisis"],
+    expects: ["eutifron", "apologia", "criton", "menon", "hipias-maior", "ion",
+              "carmides", "laques", "lisis", "eutidemo", "menexeno"],
   },
   {
     id: "iii-iv",
@@ -57,7 +58,8 @@ export const VOLUMES: Volume[] = [
   {
     id: "x",
     file: "Platão (trad. C. A. Nunes) — X Sofista, Político, Apócrifos duvidosos.pdf",
-    expects: ["sofista", "politico", "clitofonte", "minos", "hiparco", "os-rivais", "teages"],
+    expects: ["sofista", "politico", "clitofonte", "minos", "hiparco", "os-rivais",
+              "teages", "menexeno"],
   },
   {
     id: "xi",
