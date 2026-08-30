@@ -222,18 +222,29 @@ function segment(
 
   peaks.sort((a, b) => a.pos - b.pos);
 
-  // Fronteiras. Onde a folha de rosto foi achada, o corte é ela. Onde não foi,
-  // reparte-se entre posições vizinhas na proporção do tamanho de cada obra:
-  // entre o Timeu (364 seções) e o Crítias (76), o corte cai mais perto do
-  // Crítias. Sempre crescentes por construção, de modo que nenhum trecho pode
-  // sair invertido nem vazio.
+  // Fronteiras.
+  //
+  // A folha de rosto dá o INÍCIO da obra; o pico dos votos dá o CENTRO dela.
+  // Repartir proporcionalmente entre as duas, como se fossem a mesma grandeza,
+  // produzia cortes errados: no volume I-II o Eutífron tem folha de rosto e o
+  // Íon não, e o corte entre eles caía no meio do Eutífron — suas seções de 12a
+  // em diante ficavam espremidas em sobras de vinte caracteres.
+  //
+  // A correção é converter tudo a início antes de cortar, descontando meia obra
+  // de quem só tem o centro, e usar como fronteira o fim esperado da obra
+  // anterior conciliado com o início estimado da seguinte.
+  const startOf = (p: { pos: number; size: number; exact: boolean }) =>
+    p.exact ? p.pos : p.pos - (p.size * wordsPerSection) / 2;
+
+  peaks.sort((a, b) => startOf(a) - startOf(b));
+
   const cuts: number[] = [peaks[0]!.exact ? peaks[0]!.pos : bodyStart];
   for (let i = 1; i < peaks.length; i++) {
-    const a = peaks[i - 1]!;
-    const b = peaks[i]!;
-    const raw = b.exact
-      ? b.pos
-      : a.pos + (b.pos - a.pos) * (a.size / Math.max(1, a.size + b.size));
+    const prev = peaks[i - 1]!;
+    const cur = peaks[i]!;
+    const raw = cur.exact
+      ? cur.pos
+      : (cuts[i - 1]! + prev.size * wordsPerSection + startOf(cur)) / 2;
     cuts.push(Math.max(cuts[i - 1]! + 1, Math.min(Math.round(raw), streamLength - 1)));
   }
   // O fim do último não é o fim do volume: seguem-se colofão, índice e ficha
@@ -241,7 +252,7 @@ function segment(
   const last = peaks.at(-1)!;
   const lastEnd = Math.min(
     streamLength,
-    Math.round(last.pos + last.size * wordsPerSection * 1.4),
+    Math.round(cuts.at(-1)! + last.size * wordsPerSection * 1.4),
   );
   cuts.push(Math.max(cuts.at(-1)! + 1, lastEnd));
 
@@ -284,15 +295,43 @@ function ingestWork(
   minFrom: number,
 ): Ingested | null {
   const from = Math.max(seg.from, minFrom);
-  const cands = stream.candidates.filter((c) => c.pos >= from && c.pos < seg.to);
+
+  // Descarta marcadores cuja página está fora da faixa Stephanus da obra.
+  //
+  // Um trecho pode conter o diálogo seguinte, quando a folha de rosto dele não
+  // foi encontrada — no volume I-II o Íon (530–542) cai dentro do trecho do
+  // Eutífron (2–16). Sem este filtro, as páginas do Íon entravam no alinhamento
+  // do Eutífron: as letras soltas casavam com referências avançadas e puxavam o
+  // ponteiro adiante, de modo que 12a–15a ficavam com sobras de vinte
+  // caracteres e o verso citado em 12a reaparecia rotulado como 15a.
+  const inRange = (c: Candidate) =>
+    c.page === null || (c.page >= work.firstPage && c.page <= work.lastPage);
+
+  // Olha um pouco além do fim estimado do trecho.
+  //
+  // A fronteira é estimada, mas o marcador é evidência: um marcador cuja página
+  // cai na faixa desta obra pertence a ela, mesmo alguns milhares de palavras
+  // depois do corte. Sem essa folga, o último marcador do Eutífron (a página
+  // 16, em 68674) ficava fora do trecho, o `end` encolhia junto e as três
+  // últimas seções saíam vazias — embora o texto estivesse ali.
+  const lookahead = Math.round((seg.to - from) * 0.3);
+  const cands = stream.candidates.filter(
+    (c) => c.pos >= from && c.pos < seg.to + lookahead && inRange(c),
+  );
   if (cands.length < 5) return null;
 
-  // O fim do texto não é o fim do volume: seguem-se colofão, índice e ficha
-  // catalográfica. O último marcador da margem baliza melhor onde o diálogo
-  // acaba do que o comprimento do fluxo.
-  const lastMarker = cands.at(-1)!.pos;
-  const perSection = (lastMarker - cands[0]!.pos) / Math.max(1, work.refs.length);
-  const end = Math.min(seg.to, Math.round(lastMarker + perSection * 3));
+  // O fim vem do último marcador COM número dentro da faixa: uma letra solta
+  // pode pertencer ao diálogo seguinte e esticaria o trecho sobre ele.
+  const numbered = cands.filter((c) => c.page !== null);
+  const lastMarker = (numbered.at(-1) ?? cands.at(-1)!).pos;
+  const firstMarker = (numbered[0] ?? cands[0]!).pos;
+  const perSection = (lastMarker - firstMarker) / Math.max(1, work.refs.length);
+  // O fim é o do último marcador desta obra, não o corte estimado — mas nunca
+  // além do início da obra seguinte quando esse é conhecido.
+  const end = Math.min(
+    seg.to + lookahead,
+    Math.round(lastMarker + perSection * 3),
+  );
 
   const anchors = align(work.refs, cands, { start: from, end });
   if (anchors.length === 0) return null;
